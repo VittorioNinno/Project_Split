@@ -1,0 +1,75 @@
+# Unity generated folders
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+
+# Asset meta data should be committed; only ignore generated caches
+*.pidb.meta
+*.pdb.meta
+*.mdb.meta
+
+# IDE and generated project files
+/.vs/
+/.idea/
+/.vscode/
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# Build outputs
+*.apk
+*.aab
+*.unitypackage
+*.app
+crashlytics-build.properties
+sysinfo.txt
+
+# Auto-generated Unity files
+/[Aa]ssets/[Ss]treamingAssets/aa.meta
+/[Aa]ssets/[Ss]treamingAssets/aa/*
+ExportedObj/
+.consulo/
+InitTestScene*.unity*
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# AI tooling (not part of the game)
+CLAUDE.md
+CLAUDE.local.md
+.claude/
+.mcp.json
+graphify-out/
+.cursor/
+.cursorrules
+.windsurf/
+.aider*
+.codex/
+.gemini/
+.agents/
+.copilot/
+.github/copilot-instructions.md
+AGENTS.md
+GEMINI.md
+
+# Project documentation (kept local)
+/Docs/
