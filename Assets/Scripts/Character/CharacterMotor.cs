@@ -24,6 +24,7 @@ namespace ProjectSplit.Character
         private Vector2 groundNormal = Vector2.up;
         private float coyoteTimer;
         private float jumpBufferTimer;
+        private float jumpStartHeight;
 
         public Vector2 Velocity => velocity;
         public bool IsGrounded => grounded;
@@ -67,26 +68,26 @@ namespace ProjectSplit.Character
                 return;
             }
 
-            float dt = Time.fixedDeltaTime;
+            float deltaTime = Time.fixedDeltaTime;
 
-            UpdateTimers(dt);
-            ApplyHorizontalVelocity(dt);
+            UpdateTimers(deltaTime);
+            ApplyHorizontalVelocity(deltaTime);
             bool jumped = TryJump();
-            ApplyVerticalVelocity(dt);
+            float verticalDistance = ApplyVerticalVelocity(deltaTime);
 
             Vector3 position = body.position;
             position.z = lockedZ;
 
-            MoveHorizontally(ref position, dt);
-            MoveVertically(ref position, dt);
+            MoveHorizontally(ref position, deltaTime);
+            MoveVertically(ref position, verticalDistance);
             UpdateGround(ref position, jumped);
 
             body.MovePosition(position);
         }
 
-        private void UpdateTimers(float dt)
+        private void UpdateTimers(float deltaTime)
         {
-            coyoteTimer = grounded ? parameters.coyoteTime : coyoteTimer - dt;
+            coyoteTimer = grounded ? parameters.coyoteTime : coyoteTimer - deltaTime;
 
             if (input.ConsumeJumpPressed())
             {
@@ -94,11 +95,11 @@ namespace ProjectSplit.Character
             }
             else
             {
-                jumpBufferTimer -= dt;
+                jumpBufferTimer -= deltaTime;
             }
         }
 
-        private void ApplyHorizontalVelocity(float dt)
+        private void ApplyHorizontalVelocity(float deltaTime)
         {
             float target = input.Move * parameters.maxRunSpeed;
             bool hasInput = Mathf.Abs(input.Move) > 0.01f;
@@ -113,7 +114,7 @@ namespace ProjectSplit.Character
                 rate = hasInput ? parameters.airAcceleration : parameters.airDeceleration;
             }
 
-            velocity.x = Mathf.MoveTowards(velocity.x, target, rate * dt);
+            velocity.x = Mathf.MoveTowards(velocity.x, target, rate * deltaTime);
         }
 
         private bool TryJump()
@@ -121,6 +122,7 @@ namespace ProjectSplit.Character
             if (jumpBufferTimer > 0f && coyoteTimer > 0f)
             {
                 velocity.y = parameters.JumpVelocity;
+                jumpStartHeight = body.position.y;
                 jumpBufferTimer = 0f;
                 coyoteTimer = 0f;
                 grounded = false;
@@ -130,31 +132,44 @@ namespace ProjectSplit.Character
             return false;
         }
 
-        private void ApplyVerticalVelocity(float dt)
+        // Applies gravity and returns the vertical distance to travel this step.
+        // The distance uses the average of the old and new speed, which keeps jump heights exact.
+        private float ApplyVerticalVelocity(float deltaTime)
         {
             if (grounded && velocity.y <= 0f)
             {
                 velocity.y = 0f;
             }
 
-            // Releasing the button while rising caps the upward speed to shorten the jump.
+            float gravity = parameters.Gravity;
+
             if (velocity.y > 0f && !input.JumpHeld)
             {
-                velocity.y = Mathf.Min(velocity.y, parameters.MinJumpVelocity);
+                // Released early: the jump still reaches the minimum height, then loses speed faster.
+                float remaining = parameters.minJumpHeight - (body.position.y - jumpStartHeight);
+                if (remaining > 0f)
+                {
+                    velocity.y = Mathf.Min(velocity.y, Mathf.Sqrt(2f * gravity * remaining));
+                }
+                else
+                {
+                    gravity *= parameters.fallGravityMultiplier;
+                }
             }
-
-            float gravity = parameters.Gravity;
-            if (velocity.y < 0f)
+            else if (velocity.y < 0f)
             {
                 gravity *= parameters.fallGravityMultiplier;
             }
 
-            velocity.y = Mathf.Max(velocity.y - gravity * dt, -parameters.maxFallSpeed);
+            float previousSpeed = velocity.y;
+            velocity.y = Mathf.Max(velocity.y - gravity * deltaTime, -parameters.maxFallSpeed);
+
+            return (previousSpeed + velocity.y) * 0.5f * deltaTime;
         }
 
-        private void MoveHorizontally(ref Vector3 position, float dt)
+        private void MoveHorizontally(ref Vector3 position, float deltaTime)
         {
-            float distance = velocity.x * dt;
+            float distance = velocity.x * deltaTime;
             Vector2 move = new Vector2(distance, 0f);
 
             // On the ground the move follows the surface so slopes keep a steady speed.
@@ -194,9 +209,8 @@ namespace ProjectSplit.Character
             }
         }
 
-        private void MoveVertically(ref Vector3 position, float dt)
+        private void MoveVertically(ref Vector3 position, float distance)
         {
-            float distance = velocity.y * dt;
             if (Mathf.Abs(distance) < 0.0001f)
             {
                 return;
@@ -210,13 +224,13 @@ namespace ProjectSplit.Character
 
             Vector2 normal = ((Vector2)hit.normal).normalized;
 
-            if (velocity.y > 0f)
+            bool movingUp = distance > 0f;
+            velocity.y = 0f;
+
+            if (movingUp)
             {
-                velocity.y = 0f;
                 return;
             }
-
-            velocity.y = 0f;
 
             // Landing on a surface too steep to stand on: slide down along it.
             if (normal.y < parameters.MinGroundNormalY)

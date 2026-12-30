@@ -36,9 +36,6 @@ namespace ProjectSplit.Character
         // Initial upward speed of a jump.
         public float JumpVelocity => 2f * jumpHeight / timeToJumpApex;
 
-        // Upward speed cap applied when the jump button is released early.
-        public float MinJumpVelocity => Mathf.Sqrt(2f * Gravity * Mathf.Min(minJumpHeight, jumpHeight));
-
         // Lowest surface normal Y that still counts as walkable ground.
         public float MinGroundNormalY => Mathf.Cos(maxSlopeAngle * Mathf.Deg2Rad);
 
