@@ -1,0 +1,19 @@
+{
+    "name": "ProjectSplit.Character.Editor",
+    "rootNamespace": "ProjectSplit.Character.Editor",
+    "references": [
+        "ProjectSplit.Character",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

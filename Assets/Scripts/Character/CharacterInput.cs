@@ -6,11 +6,21 @@ namespace ProjectSplit.Character
 {
     // Reads keyboard and gamepad input and keeps it until the motor consumes it.
     // By default it listens to every device. Assign devices to give each character its own.
+    [DisallowMultipleComponent]
+    [AddComponentMenu("Project Split/Character/Character Input")]
     public class CharacterInput : MonoBehaviour
     {
+        [Header("Actions")]
+        [Tooltip("Input actions asset. Each character uses its own copy of it.")]
         [SerializeField] private InputActionAsset actionsAsset;
+
+        [Tooltip("Name of the action map that holds the gameplay actions.")]
         [SerializeField] private string actionMapName = "Gameplay";
+
+        [Tooltip("Name of the action that gives the horizontal movement.")]
         [SerializeField] private string moveActionName = "Move";
+
+        [Tooltip("Name of the jump button action.")]
         [SerializeField] private string jumpActionName = "Jump";
 
         private InputActionAsset actions;
@@ -52,6 +62,13 @@ namespace ProjectSplit.Character
 
         private void Awake()
         {
+            if (actionsAsset == null)
+            {
+                Debug.LogError("CharacterInput needs an input actions asset. The component was disabled.", this);
+                enabled = false;
+                return;
+            }
+
             // Each character owns a copy so that its devices can differ from the others.
             actions = Instantiate(actionsAsset);
             map = actions.FindActionMap(actionMapName, true);

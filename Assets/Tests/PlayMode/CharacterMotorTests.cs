@@ -236,6 +236,52 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
+        public IEnumerator PredictedJumpMatchesTheRealJump()
+        {
+            Box(new Vector3(0f, -1f, 0f), new Vector3(400f, 2f, 8f));
+            CreatePlayer(new Vector3(-150f, 1.05f, 0f));
+            yield return Settle();
+
+            // Reach top speed first, because the prediction starts at top speed.
+            Stick(1f);
+            yield return Steps(30);
+
+            float restHeight = body.position.y;
+            float apex = restHeight;
+            float previousX = body.position.x;
+            float takeOffX = 0f;
+            float landingX = 0f;
+            bool airborne = false;
+
+            Button(true);
+            for (int i = 0; i < 100; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                apex = Mathf.Max(apex, body.position.y);
+
+                if (!airborne && !motor.IsGrounded)
+                {
+                    airborne = true;
+                    takeOffX = previousX;
+                }
+                else if (airborne && motor.IsGrounded)
+                {
+                    landingX = body.position.x;
+                    break;
+                }
+
+                previousX = body.position.x;
+            }
+
+            JumpPrediction prediction = parameters.FullJump;
+            float oneStepOfTravel = parameters.maxRunSpeed * PhysicsStep;
+
+            Assert.IsTrue(airborne, "The character never left the ground.");
+            Assert.AreEqual(prediction.Height, apex - restHeight, 0.03f);
+            Assert.AreEqual(prediction.Distance, landingX - takeOffX, oneStepOfTravel * 2f);
+        }
+
+        [UnityTest]
         public IEnumerator QuickTapReachesTheMinimumHeight([Values(1, 3)] int heldFrames)
         {
             Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));

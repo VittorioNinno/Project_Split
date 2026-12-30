@@ -3,9 +3,12 @@ using UnityEngine;
 namespace ProjectSplit.Character
 {
     // Sends the character back to its starting position after falling below a height.
+    [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterMotor))]
+    [AddComponentMenu("Project Split/Character/Fall Respawn")]
     public class FallRespawn : MonoBehaviour
     {
+        [Tooltip("Height below which the character goes back to where it started.")]
         [SerializeField] private float minHeight = -15f;
 
         private CharacterMotor motor;
@@ -19,7 +22,7 @@ namespace ProjectSplit.Character
 
         private void FixedUpdate()
         {
-            if (transform.position.y < minHeight)
+            if (motor.isActiveAndEnabled && transform.position.y < minHeight)
             {
                 motor.Teleport(startPosition);
             }

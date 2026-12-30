@@ -1,0 +1,25 @@
+{
+    "name": "ProjectSplit.Character.Editor.Tests",
+    "rootNamespace": "ProjectSplit.Character.Editor.Tests",
+    "references": [
+        "ProjectSplit.Character",
+        "ProjectSplit.Character.Editor",
+        "UnityEngine.TestRunner",
+        "UnityEditor.TestRunner"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": true,
+    "precompiledReferences": [
+        "nunit.framework.dll"
+    ],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "UNITY_INCLUDE_TESTS"
+    ],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
