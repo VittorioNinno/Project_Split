@@ -282,6 +282,28 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
+        public IEnumerator JumpsFromTheGroundWithoutCoyoteTimeOrJumpBuffer()
+        {
+            parameters.coyoteTime = 0f;
+            parameters.jumpBufferTime = 0f;
+
+            Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
+            CreatePlayer(new Vector3(0f, 1.05f, 0f));
+            yield return Settle();
+
+            float start = body.position.y;
+            float apex = start;
+            Button(true);
+            for (int i = 0; i < 70; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                apex = Mathf.Max(apex, body.position.y);
+            }
+
+            Assert.AreEqual(parameters.jumpHeight, apex - start, 0.03f);
+        }
+
+        [UnityTest]
         public IEnumerator QuickTapReachesTheMinimumHeight([Values(1, 3)] int heldFrames)
         {
             Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));

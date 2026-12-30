@@ -75,16 +75,6 @@ namespace ProjectSplit.Character.Editor
         {
             warningList.Clear();
 
-            if (parameters.coyoteTime <= 0f)
-            {
-                AddWarning("Coyote time is 0, so the character cannot jump even while standing on the ground.");
-            }
-
-            if (parameters.jumpBufferTime <= 0f)
-            {
-                AddWarning("Jump buffer time is 0, so a jump press is never accepted.");
-            }
-
             if (parameters.minJumpHeight >= parameters.jumpHeight)
             {
                 AddWarning("Minimum jump height is not lower than the full jump height, so the jump height cannot vary.");

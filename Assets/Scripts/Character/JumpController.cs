@@ -9,26 +9,35 @@ namespace ProjectSplit.Character
         private float coyoteTimer;
         private float jumpBufferTimer;
         private float jumpStartHeight;
+        private bool jumpPending;
+        private bool canJump;
 
         // Clears the timers, for example after a teleport.
         public void Reset()
         {
             coyoteTimer = 0f;
             jumpBufferTimer = 0f;
+            jumpPending = false;
+            canJump = false;
         }
 
         // Counts down the coyote time and the jump buffer.
+        // A jump is always possible from the ground and a press is always seen on the step it happens,
+        // even when the coyote time or the jump buffer is 0.
         public void UpdateTimers(MovementParams parameters, bool grounded, bool jumpPressed, float deltaTime)
         {
             coyoteTimer = grounded ? parameters.coyoteTime : coyoteTimer - deltaTime;
+            canJump = grounded || coyoteTimer > 0f;
 
             if (jumpPressed)
             {
                 jumpBufferTimer = parameters.jumpBufferTime;
+                jumpPending = true;
             }
             else
             {
                 jumpBufferTimer -= deltaTime;
+                jumpPending = jumpBufferTimer > 0f;
             }
         }
 
@@ -37,7 +46,7 @@ namespace ProjectSplit.Character
         {
             jumpSpeed = 0f;
 
-            if (jumpBufferTimer <= 0f || coyoteTimer <= 0f)
+            if (!jumpPending || !canJump)
             {
                 return false;
             }
@@ -46,6 +55,8 @@ namespace ProjectSplit.Character
             jumpStartHeight = currentHeight;
             jumpBufferTimer = 0f;
             coyoteTimer = 0f;
+            jumpPending = false;
+            canJump = false;
             return true;
         }
 

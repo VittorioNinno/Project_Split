@@ -37,6 +37,15 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
+        public void FullJumpStillHappensWithoutCoyoteTimeOrJumpBuffer()
+        {
+            parameters.coyoteTime = 0f;
+            parameters.jumpBufferTime = 0f;
+
+            Assert.AreEqual(parameters.jumpHeight, parameters.FullJump.Height, 0.03f);
+        }
+
+        [Test]
         public void ShortJumpReachesTheMinimumHeight()
         {
             Assert.AreEqual(parameters.minJumpHeight, parameters.ShortJump.Height, 0.03f);
