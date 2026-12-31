@@ -66,6 +66,25 @@ namespace ProjectSplit.Character
             return true;
         }
 
+        // Returns the gravity that acts on the character at this moment.
+        // It is heavier when falling, and when rising after the jump button was released past the minimum height.
+        public float GetGravity(MovementParams parameters, float speed, bool jumpHeld, float currentHeight)
+        {
+            float gravity = parameters.Gravity;
+
+            if (speed < 0f)
+            {
+                return gravity * parameters.fallGravityMultiplier;
+            }
+
+            if (speed > 0f && !jumpHeld && parameters.minJumpHeight - (currentHeight - jumpStartHeight) <= 0f)
+            {
+                return gravity * parameters.fallGravityMultiplier;
+            }
+
+            return gravity;
+        }
+
         // Applies gravity to the vertical speed and returns the new speed and the distance to travel.
         // The distance uses the average of the old and new speed, which keeps jump heights exact.
         public VerticalStep CalculateVerticalStep(MovementParams parameters, float currentSpeed, bool grounded, bool jumpHeld, float currentHeight, float deltaTime)
@@ -76,25 +95,17 @@ namespace ProjectSplit.Character
                 speed = 0f;
             }
 
-            float gravity = parameters.Gravity;
-
             if (speed > 0f && !jumpHeld)
             {
                 // Released early: the jump still reaches the minimum height, then loses speed faster.
                 float remaining = parameters.minJumpHeight - (currentHeight - jumpStartHeight);
                 if (remaining > 0f)
                 {
-                    speed = Mathf.Min(speed, Mathf.Sqrt(2f * gravity * remaining));
-                }
-                else
-                {
-                    gravity *= parameters.fallGravityMultiplier;
+                    speed = Mathf.Min(speed, Mathf.Sqrt(2f * parameters.Gravity * remaining));
                 }
             }
-            else if (speed < 0f)
-            {
-                gravity *= parameters.fallGravityMultiplier;
-            }
+
+            float gravity = GetGravity(parameters, speed, jumpHeld, currentHeight);
 
             float previousSpeed = speed;
             speed = Mathf.Max(speed - gravity * deltaTime, -parameters.maxFallSpeed);

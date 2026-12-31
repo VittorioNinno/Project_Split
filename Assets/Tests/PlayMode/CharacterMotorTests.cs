@@ -219,7 +219,7 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
-        public IEnumerator QuickTapReachesTheMinimumHeight([Values(1, 3)] int heldFrames)
+        public IEnumerator QuickTapReachesTheMinimumHeight([Values(1, 2)] int heldFrames)
         {
             Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
             CreatePlayer(new Vector3(0f, 1.05f, 0f));

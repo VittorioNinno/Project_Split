@@ -40,13 +40,17 @@ namespace ProjectSplit.Character
         public MovementParams Parameters => parameters;
 
         // Swaps the parameter set, for example when the active personality changes.
-        // While rising, the vertical speed is rescaled so the height still left to climb stays the same.
+        // While rising, the vertical speed is rescaled so the height still left to climb stays the same,
+        // using the gravity that is really acting before and after the swap.
         // Falling and horizontal speed are not changed.
         public void ApplyParameters(MovementParams newParameters)
         {
             if (!grounded && velocity.y > 0f)
             {
-                velocity.y *= Mathf.Sqrt(newParameters.Gravity / parameters.Gravity);
+                float height = body.position.y;
+                float oldGravity = jump.GetGravity(parameters, velocity.y, input.JumpHeld, height);
+                float newGravity = jump.GetGravity(newParameters, velocity.y, input.JumpHeld, height);
+                velocity.y *= Mathf.Sqrt(newGravity / oldGravity);
             }
 
             parameters = newParameters;

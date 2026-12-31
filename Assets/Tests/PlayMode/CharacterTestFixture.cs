@@ -24,6 +24,9 @@ namespace ProjectSplit.Character.Tests
         protected float stickX;
         protected bool jumpDown;
 
+        private float previousTimeScale;
+        private float previousFixedDeltaTime;
+
         protected MovementParams parameters;
         protected GameObject player;
         protected CharacterMotor motor;
@@ -33,6 +36,12 @@ namespace ProjectSplit.Character.Tests
         public void SetUp()
         {
             Assert.AreEqual(PhysicsStep, Time.fixedDeltaTime, 1e-6f, "Tests assume a 50 Hz physics step.");
+
+            // One fixed physics step per frame, independent of real time.
+            previousTimeScale = Time.timeScale;
+            previousFixedDeltaTime = Time.fixedDeltaTime;
+            Time.timeScale = 1f;
+            SetFramesPerSecond(1f / PhysicsStep);
 
             pad = InputSystem.AddDevice<Gamepad>();
             stickX = 0f;
@@ -92,6 +101,15 @@ namespace ProjectSplit.Character.Tests
 
             extraPads.Clear();
 
+            Time.captureDeltaTime = 0f;
+            Time.timeScale = previousTimeScale;
+            Time.fixedDeltaTime = previousFixedDeltaTime;
+        }
+
+        // Fixes the duration of every frame. Below 50 frames per second, each frame runs several physics steps.
+        protected static void SetFramesPerSecond(float framesPerSecond)
+        {
+            Time.captureDeltaTime = 1f / framesPerSecond;
         }
 
 

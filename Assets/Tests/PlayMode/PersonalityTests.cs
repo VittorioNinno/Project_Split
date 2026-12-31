@@ -66,7 +66,6 @@ namespace ProjectSplit.Character.Tests
         [TearDown]
         public void DestroyPersonalityAssets()
         {
-            Time.captureDeltaTime = 0f;
 
             foreach (Object asset in createdAssets)
             {
@@ -179,6 +178,39 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
+        public IEnumerator SwitchAfterEarlyReleaseUsesTheGravityActingNow()
+        {
+            Floor();
+            CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
+            yield return SettleAndResetCounters();
+
+            Button(true);
+            float releaseHeight = perfectionist.movementParams.minJumpHeight + 0.3f;
+            for (int step = 0; step < 60 && FeetHeight() < releaseHeight; step++)
+            {
+                yield return new WaitForFixedUpdate();
+            }
+
+            // Past the minimum height the jump is cut short and gravity is heavier while still rising.
+            Button(false);
+            yield return Steps(2);
+            Assert.Greater(motor.Velocity.y, 0f);
+
+            MovementParams oldMovement = perfectionist.movementParams;
+            MovementParams newMovement = protector.movementParams;
+            float oldGravity = oldMovement.Gravity * oldMovement.fallGravityMultiplier;
+            float newGravity = newMovement.Gravity * newMovement.fallGravityMultiplier;
+            float speedBefore = motor.Velocity.y;
+            float heightLeftBefore = speedBefore * speedBefore / (2f * oldGravity);
+
+            Assert.IsTrue(personalityBody.TrySwitchTo(protector));
+
+            float speedAfter = motor.Velocity.y;
+            Assert.AreEqual(speedBefore * Mathf.Sqrt(newGravity / oldGravity), speedAfter, 1e-4f);
+            Assert.AreEqual(heightLeftBefore, speedAfter * speedAfter / (2f * newGravity), 1e-3f);
+        }
+
+        [UnityTest]
         public IEnumerator SwitchWhileFallingKeepsTheSpeed()
         {
             Floor();
@@ -244,13 +276,37 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
+        public IEnumerator JumpHeightHoldsAtLowFrameRates()
+        {
+            Floor();
+            CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
+            yield return SettleAndResetCounters();
+
+            PersonalityDefinition[] all = { perfectionist, child, protector };
+            foreach (float framesPerSecond in new[] { 60f, 30f, 15f })
+            {
+                SetFramesPerSecond(framesPerSecond);
+                int frames = Mathf.CeilToInt(framesPerSecond * 1.4f);
+
+                foreach (PersonalityDefinition start in all)
+                {
+                    for (int pattern = 0; pattern < 2; pattern++)
+                    {
+                        for (int parameter = 1; parameter <= 12; parameter++)
+                        {
+                            yield return Jump(start, pattern, parameter, frames, _ => { });
+                        }
+                    }
+                }
+            }
+        }
+
+        [UnityTest]
         public IEnumerator NoSwitchPatternExceedsTheJumpHeightOfTheStartingPersonality()
         {
             Floor();
             CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
             yield return SettleAndResetCounters();
-            // One fixed step per frame, without waiting for real time.
-            Time.captureDeltaTime = PhysicsStep;
 
             PersonalityDefinition[] all = { perfectionist, child, protector };
             foreach (PersonalityDefinition start in all)
@@ -261,7 +317,7 @@ namespace ProjectSplit.Character.Tests
                     for (int parameter = 1; parameter <= 30; parameter++)
                     {
                         float peak = 0f;
-                        yield return Jump(start, pattern, parameter, value => peak = value);
+                        yield return Jump(start, pattern, parameter, 70, value => peak = value);
                         Assert.LessOrEqual(peak, start.movementParams.jumpHeight + 0.1f,
                             "Started as " + start.personalityName + ", pattern " + pattern + ", parameter " + parameter);
                     }
@@ -456,20 +512,25 @@ namespace ProjectSplit.Character.Tests
             settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
             settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
 
-            Floor();
-            CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
-            keyboard = InputSystem.AddDevice<Keyboard>();
-            yield return SettleAndResetCounters();
+            try
+            {
+                Floor();
+                CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
+                keyboard = InputSystem.AddDevice<Keyboard>();
+                yield return SettleAndResetCounters();
 
-            yield return PressKey(Key.E);
-            AssertCurrent(child);
-            yield return PressKey(Key.Q);
-            AssertCurrent(perfectionist);
-            yield return PressKey(Key.Q);
-            AssertCurrent(protector);
-
-            settings.backgroundBehavior = previousBackground;
-            settings.editorInputBehaviorInPlayMode = previousEditorBehavior;
+                yield return PressKey(Key.E);
+                AssertCurrent(child);
+                yield return PressKey(Key.Q);
+                AssertCurrent(perfectionist);
+                yield return PressKey(Key.Q);
+                AssertCurrent(protector);
+            }
+            finally
+            {
+                settings.backgroundBehavior = previousBackground;
+                settings.editorInputBehaviorInPlayMode = previousEditorBehavior;
+            }
         }
 
         [UnityTest]
@@ -554,7 +615,7 @@ namespace ProjectSplit.Character.Tests
 
         // Jumps with the button held. Pattern 0 switches once to every other personality at the given step;
         // pattern 1 cycles to the next personality every given number of steps.
-        private IEnumerator Jump(PersonalityDefinition start, int pattern, int parameter, System.Action<float> reportPeak)
+        private IEnumerator Jump(PersonalityDefinition start, int pattern, int parameter, int frames, System.Action<float> reportPeak)
         {
             PersonalityDefinition[] all = { perfectionist, child, protector };
 
@@ -577,9 +638,15 @@ namespace ProjectSplit.Character.Tests
                 yield return new WaitForFixedUpdate();
                 Button(true);
 
+                // The jump starts on the first physics step after the press, which can be a few frames away.
+                for (int wait = 0; wait < 10 && motor.IsGrounded; wait++)
+                {
+                    yield return new WaitForFixedUpdate();
+                }
+
                 float peak = 0f;
                 int next = 0;
-                for (int step = 0; step < 70; step++)
+                for (int step = 0; step < frames; step++)
                 {
                     yield return new WaitForFixedUpdate();
 
@@ -598,7 +665,7 @@ namespace ProjectSplit.Character.Tests
 
                 reportPeak(Mathf.Max(peak, 0f));
                 Assert.LessOrEqual(peak, start.movementParams.jumpHeight + 0.1f,
-                    "Started as " + start.personalityName + ", pattern " + pattern + ", parameter " + parameter);
+                    "Started as " + start.personalityName + ", pattern " + pattern + ", parameter " + parameter + ", " + Mathf.RoundToInt(1f / Time.captureDeltaTime) + " frames per second");
             }
         }
 
