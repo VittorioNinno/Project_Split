@@ -12,6 +12,12 @@ namespace ProjectSplit.Character
         // at the speed given by moveInput. Optionally collects the path of the jump.
         public static JumpPrediction Simulate(MovementParams parameters, bool holdJump, float moveInput, float step, List<Vector2> path = null)
         {
+            return Simulate(parameters, holdJump ? float.PositiveInfinity : 0f, moveInput, step, path);
+        }
+
+        // Same as above, but the jump button is held only for the given number of seconds.
+        public static JumpPrediction Simulate(MovementParams parameters, float holdSeconds, float moveInput, float step, List<Vector2> path = null)
+        {
             var jump = new JumpController();
             Vector2 position = Vector2.zero;
             Vector2 velocity = new Vector2(moveInput * parameters.maxRunSpeed, 0f);
@@ -38,7 +44,7 @@ namespace ProjectSplit.Character
                     break;
                 }
 
-                VerticalStep verticalStep = jump.CalculateVerticalStep(parameters, velocity.y, grounded, holdJump, position.y, step);
+                VerticalStep verticalStep = jump.CalculateVerticalStep(parameters, velocity.y, grounded, time < holdSeconds, position.y, step);
                 velocity.y = verticalStep.Speed;
                 position += new Vector2(velocity.x * step, verticalStep.Distance);
                 time += step;

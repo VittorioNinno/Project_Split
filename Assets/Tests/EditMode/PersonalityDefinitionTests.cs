@@ -70,6 +70,83 @@ namespace ProjectSplit.Character.Editor.Tests
             Assert.AreEqual(1.8f, protector.jumpHeight, 1e-4f);
         }
 
+        [TestCase("Perfectionist")]
+        [TestCase("Child")]
+        public void ATapOfOneTenthOfASecondStaysUnderSixtyPercentOfAFullJump(string personalityName)
+        {
+            MovementParams movement = Load(personalityName).movementParams;
+
+            JumpPrediction tap = JumpTrajectory.Simulate(movement, 0.1f, 0f, Time.fixedDeltaTime);
+
+            Assert.LessOrEqual(tap.Height, 0.6f * movement.jumpHeight);
+        }
+
+        [Test]
+        public void ProtectorTapIsTheShortestItCanBe()
+        {
+            MovementParams movement = Load("Protector").movementParams;
+
+            JumpPrediction tap = JumpTrajectory.Simulate(movement, 0.1f, 0f, Time.fixedDeltaTime);
+            JumpPrediction fullJump = JumpTrajectory.Simulate(movement, true, 0f, Time.fixedDeltaTime);
+
+            Assert.Less(tap.Height, fullJump.Height);
+        }
+
+        [Test]
+        public void OnlyChildHasAbilities()
+        {
+            Assert.AreEqual(0, Load("Perfectionist").abilities.Length);
+            Assert.AreEqual(0, Load("Protector").abilities.Length);
+
+            AbilityDefinition[] childAbilities = Load("Child").abilities;
+            Assert.AreEqual(2, childAbilities.Length);
+            Assert.IsInstanceOf<DoubleJumpAbility>(childAbilities[0]);
+            Assert.IsInstanceOf<WallJumpAbility>(childAbilities[1]);
+        }
+
+        [Test]
+        public void ChildAbilitiesStartWithTheAgreedValues()
+        {
+            var doubleJump = (DoubleJumpAbility)Load("Child").abilities[0];
+            var wallJump = (WallJumpAbility)Load("Child").abilities[1];
+
+            Assert.AreEqual(2.2f, doubleJump.jumpHeight, 1e-4f);
+            Assert.AreEqual(8f, wallJump.pushSpeed, 1e-4f);
+            Assert.AreEqual(2.4f, wallJump.jumpHeight, 1e-4f);
+            Assert.AreEqual(0.2f, wallJump.controlLockTime, 1e-4f);
+            Assert.AreEqual(3f, wallJump.slideSpeed, 1e-4f);
+            Assert.AreEqual(0.1f, wallJump.coyoteTime, 1e-4f);
+            Assert.AreEqual(15f, wallJump.maxWallAngle, 1e-4f);
+        }
+
+        [Test]
+        public void TheAbilityArcsStartAtTheRightPlaces()
+        {
+            MovementParams movement = Load("Child").movementParams;
+            var doubleJump = (DoubleJumpAbility)Load("Child").abilities[0];
+            var wallJump = (WallJumpAbility)Load("Child").abilities[1];
+            var path = new System.Collections.Generic.List<Vector2>();
+
+            AbilityTrajectory.SimulateDoubleJump(movement, doubleJump, Time.fixedDeltaTime, path);
+            float apex = 0f;
+            foreach (Vector2 point in path)
+            {
+                apex = Mathf.Max(apex, point.y);
+            }
+
+            Assert.AreEqual(movement.jumpHeight + doubleJump.jumpHeight, apex, 0.15f);
+
+            AbilityTrajectory.SimulateWallJump(movement, wallJump, Time.fixedDeltaTime, path);
+            apex = 0f;
+            foreach (Vector2 point in path)
+            {
+                apex = Mathf.Max(apex, point.y);
+            }
+
+            Assert.AreEqual(wallJump.jumpHeight, apex, 0.15f);
+            Assert.Greater(path[path.Count - 1].x, 0f);
+        }
+
         [Test]
         public void ThePersonalitiesHaveDistinctColors()
         {

@@ -43,6 +43,45 @@ namespace ProjectSplit.Character.Editor.Tests
             Assert.AreEqual(0f, hit.point.y, 1e-3f);
         }
 
+        [Test]
+        public void TheDoubleJumpPlatformNeedsTheDoubleJump()
+        {
+            PersonalityDefinition child = Load("Child");
+            var doubleJump = (DoubleJumpAbility)child.abilities[0];
+            float top = TopOf("Double Jump Platform");
+
+            Assert.Greater(top, child.movementParams.jumpHeight);
+            Assert.LessOrEqual(top, child.movementParams.jumpHeight + doubleJump.jumpHeight);
+        }
+
+        [Test]
+        public void TheWallJumpShaftIsTallerThanTheDoubleJumpCanReach()
+        {
+            PersonalityDefinition child = Load("Child");
+            var doubleJump = (DoubleJumpAbility)child.abilities[0];
+
+            Assert.Greater(TopOf("Wall Jump Top"), child.movementParams.jumpHeight + doubleJump.jumpHeight);
+            Assert.Greater(TopOf("Wall Jump Left"), TopOf("Wall Jump Top"));
+        }
+
+        [Test]
+        public void TheShaftWallsAreCloseEnoughForTheWallJump()
+        {
+            float leftFace = GameObject.Find("Wall Jump Left").GetComponent<MeshCollider>().bounds.max.x;
+            float rightFace = GameObject.Find("Wall Jump Right").GetComponent<MeshCollider>().bounds.min.x;
+            PersonalityDefinition child = Load("Child");
+            var wallJump = (WallJumpAbility)child.abilities[1];
+
+            float gap = rightFace - leftFace - 2f * child.capsuleRadius;
+            Assert.Greater(gap, 0f);
+            Assert.Less(gap, wallJump.pushSpeed * 0.5f);
+        }
+
+        private static float TopOf(string objectName)
+        {
+            return GameObject.Find(objectName).GetComponent<MeshCollider>().bounds.max.y;
+        }
+
         private static PersonalityDefinition Load(string personalityName)
         {
             return AssetDatabase.LoadAssetAtPath<PersonalityDefinition>(PersonalityAssets.PersonalitiesFolder + "/" + personalityName + ".asset");

@@ -101,6 +101,42 @@ namespace ProjectSplit.Character
             return true;
         }
 
+        // Returns the distance from the capsule to the ground below, or infinity when there is none within maxDistance.
+        public float GetDistanceToGround(Vector3 position, float maxDistance, float skinWidth)
+        {
+            if (!caster.Cast(position, Vector2.down, maxDistance + skinWidth, out RaycastHit hit))
+            {
+                return float.PositiveInfinity;
+            }
+
+            return Mathf.Max(hit.distance - skinWidth, 0f);
+        }
+
+        // Looks for a wall beside the capsule. Returns -1 for the left, +1 for the right, 0 for none.
+        // Only nearly vertical surfaces count. When both sides have a wall, the preferred side wins.
+        public int FindWallSide(Vector3 position, float distance, float maxWallAngle, int preferredSide)
+        {
+            bool left = IsWall(position, Vector2.left, distance, maxWallAngle);
+            bool right = IsWall(position, Vector2.right, distance, maxWallAngle);
+
+            if (left && right)
+            {
+                return preferredSide < 0 ? -1 : 1;
+            }
+
+            return left ? -1 : (right ? 1 : 0);
+        }
+
+        private bool IsWall(Vector3 position, Vector2 direction, float distance, float maxWallAngle)
+        {
+            if (!caster.Cast(position, direction, distance, out RaycastHit hit))
+            {
+                return false;
+            }
+
+            return Mathf.Abs(hit.normal.y) <= Mathf.Sin(maxWallAngle * Mathf.Deg2Rad);
+        }
+
         private void SlideDown(ref Vector3 position, Vector2 normal, float hitDistance, float distance, MovementParams parameters)
         {
             float moved = Mathf.Max(hitDistance - parameters.skinWidth, 0f);

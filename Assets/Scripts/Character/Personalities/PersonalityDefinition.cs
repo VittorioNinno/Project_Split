@@ -17,6 +17,10 @@ namespace ProjectSplit.Character
         [Tooltip("Movement values used while this personality is active.")]
         public MovementParams movementParams;
 
+        [Header("Abilities")]
+        [Tooltip("Abilities the character has while this personality is active. Use at most one of each kind.")]
+        public AbilityDefinition[] abilities = new AbilityDefinition[0];
+
         [Header("Body")]
         [Tooltip("Total height of the collision capsule, in units.")]
         [Min(0.2f)] public float capsuleHeight = 2f;

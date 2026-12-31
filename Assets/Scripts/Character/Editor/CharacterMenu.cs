@@ -38,14 +38,18 @@ namespace ProjectSplit.Character.Editor
             var input = Undo.AddComponent<CharacterInput>(character);
             AssignReference(input, "actionsAsset", FindActionsAsset());
 
+            var abilities = Undo.AddComponent<CharacterAbilities>(character);
+
             var motor = Undo.AddComponent<CharacterMotor>(character);
             AssignReference(motor, "input", input);
+            AssignReference(motor, "abilities", abilities);
             AssignReference(motor, "parameters", personalities[0].movementParams);
 
             Undo.AddComponent<FallRespawn>(character);
 
             var personalityBody = Undo.AddComponent<PersonalityBody>(character);
             AssignReference(personalityBody, "motor", motor);
+            AssignReference(personalityBody, "abilities", abilities);
             AssignReference(personalityBody, "initialPersonality", personalities[0]);
 
             var appearance = Undo.AddComponent<PersonalityAppearance>(character);

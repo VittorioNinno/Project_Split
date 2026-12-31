@@ -15,5 +15,8 @@ MonoBehaviour:
   personalityName: Child
   color: {r: 1, g: 0.8, b: 0.2, a: 1}
   movementParams: {fileID: 11400000, guid: b0dfabaa91621db40ad4358df195d9a1, type: 2}
+  abilities:
+  - {fileID: 11400000, guid: b2cbeba1cffe6684f91f15424d915cd0, type: 2}
+  - {fileID: 11400000, guid: 062d4fd824b09cc4280173cbfb6b1e58, type: 2}
   capsuleHeight: 1.2
   capsuleRadius: 0.35

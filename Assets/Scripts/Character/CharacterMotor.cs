@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace ProjectSplit.Character
@@ -15,6 +16,10 @@ namespace ProjectSplit.Character
 
         [Tooltip("Movement values of the current personality. It can be swapped at runtime.")]
         [SerializeField] private MovementParams parameters;
+
+        [Header("Abilities")]
+        [Tooltip("Optional. Gives the character the abilities of its personality, such as the double jump and the wall jump.")]
+        [SerializeField] private CharacterAbilities abilities;
 
         [Header("Collision")]
         [Tooltip("Layers the character collides with.")]
@@ -110,7 +115,12 @@ namespace ProjectSplit.Character
             position.z = lockedZ;
 
             jump.UpdateTimers(parameters, grounded, input.ConsumeJumpPressed(), deltaTime);
-            velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
+            UpdateAbilities(position, deltaTime);
+
+            if (abilities == null || !abilities.IsControlLocked)
+            {
+                velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
+            }
 
             bool jumped = jump.TryStartJump(parameters, position.y, out float jumpSpeed);
             if (jumped)
@@ -118,8 +128,13 @@ namespace ProjectSplit.Character
                 velocity.y = jumpSpeed;
                 grounded = false;
             }
+            else
+            {
+                jumped = TryJumpInAir(position);
+            }
 
-            VerticalStep step = jump.CalculateVerticalStep(parameters, velocity.y, grounded, input.JumpHeld, position.y, deltaTime);
+            float slideLimit = abilities != null ? abilities.GetSlideLimit(input.Move, velocity.y) : float.PositiveInfinity;
+            VerticalStep step = jump.CalculateVerticalStep(parameters, velocity.y, grounded, input.JumpHeld, position.y, deltaTime, slideLimit);
             velocity.y = step.Speed;
 
             if (mover.MoveHorizontally(ref position, velocity.x * deltaTime, grounded, groundNormal, parameters))
@@ -133,7 +148,73 @@ namespace ProjectSplit.Character
             }
 
             UpdateGround(ref position, jumped);
+
+            if (abilities != null)
+            {
+                abilities.RestoreOnGround(grounded);
+            }
+
             body.MovePosition(position);
+        }
+
+        // Refreshes the timers of the abilities and the wall the character is touching.
+        private void UpdateAbilities(Vector3 position, float deltaTime)
+        {
+            if (abilities == null)
+            {
+                return;
+            }
+
+            int wallSide = 0;
+            WallJumpAbility wallJump = abilities.WallJumpAbility;
+            if (wallJump != null && !grounded)
+            {
+                float distance = parameters.skinWidth + wallJump.checkDistance;
+                wallSide = mover.FindWallSide(position, distance, wallJump.maxWallAngle, Math.Sign(input.Move));
+            }
+
+            abilities.BeginStep(grounded, wallSide, deltaTime);
+        }
+
+        // Uses the wall jump or the double jump when the jump button was pressed in the air.
+        // The wall jump comes first. A press made just before landing is kept for the jump from the ground.
+        private bool TryJumpInAir(Vector3 position)
+        {
+            if (abilities == null || grounded || !jump.HasPendingPress)
+            {
+                return false;
+            }
+
+            if (abilities.TryWallJump(parameters, out Vector2 wallJumpVelocity))
+            {
+                velocity = wallJumpVelocity;
+                jump.BeginAirJump(position.y);
+                return true;
+            }
+
+            if (!abilities.CanDoubleJump || WillLandBeforeTheBufferEnds(position))
+            {
+                return false;
+            }
+
+            if (abilities.TryDoubleJump(parameters, out float doubleJumpSpeed))
+            {
+                velocity.y = doubleJumpSpeed;
+                jump.BeginAirJump(position.y);
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool WillLandBeforeTheBufferEnds(Vector3 position)
+        {
+            float riseDistance = velocity.y > 0f ? velocity.y * velocity.y / (2f * parameters.Gravity) : 0f;
+            float maxDistance = parameters.maxFallSpeed * parameters.jumpBufferTime + riseDistance + 0.5f;
+            float distance = mover.GetDistanceToGround(position, maxDistance, parameters.skinWidth);
+            float timeToLand = jump.TimeToLand(parameters, velocity.y, input.JumpHeld, position.y, distance);
+
+            return timeToLand <= parameters.jumpBufferTime;
         }
 
         private void UpdateGround(ref Vector3 position, bool jumped)

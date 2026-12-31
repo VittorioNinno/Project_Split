@@ -244,6 +244,29 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
+        public IEnumerator ATapOfOneTenthOfASecondReachesAtMostSixtyPercentOfAFullJump()
+        {
+            Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
+            CreatePlayer(new Vector3(0f, 1.05f, 0f));
+            yield return Settle();
+
+            float start = body.position.y;
+            float apex = start;
+            Button(true);
+            yield return Steps(5);
+            Button(false);
+
+            for (int i = 0; i < 70; i++)
+            {
+                yield return new WaitForFixedUpdate();
+                apex = Mathf.Max(apex, body.position.y);
+            }
+
+            Assert.LessOrEqual(apex - start, 0.6f * parameters.jumpHeight);
+            Assert.GreaterOrEqual(apex - start, parameters.minJumpHeight - 0.03f);
+        }
+
+        [UnityTest]
         public IEnumerator ReleasingMidJumpGivesAnIntermediateHeight()
         {
             Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));

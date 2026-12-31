@@ -32,6 +32,9 @@ namespace ProjectSplit.Character
         [Tooltip("Seconds a full jump takes to reach its highest point. It sets the gravity.")]
         [Min(0.05f)] public float timeToJumpApex = 0.4f;
 
+        [Tooltip("Gravity multiplier applied while rising after the jump button was released past the minimum height. Higher values make short taps shorter.")]
+        [Min(1f)] public float releaseGravityMultiplier = 6f;
+
         [Tooltip("Seconds after leaving the ground during which a jump is still allowed.")]
         [Min(0f)] public float coyoteTime = 0.1f;
 

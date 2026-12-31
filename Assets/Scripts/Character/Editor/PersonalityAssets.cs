@@ -7,6 +7,7 @@ namespace ProjectSplit.Character.Editor
     public static class PersonalityAssets
     {
         public const string PersonalitiesFolder = "Assets/Data/Personalities";
+        public const string AbilitiesFolder = "Assets/Data/Abilities";
 
         private const string DataFolder = "Assets/Data";
 
@@ -17,6 +18,7 @@ namespace ProjectSplit.Character.Editor
 
             PersonalityDefinition perfectionist = FindOrCreate("Perfectionist", new Color(0.25f, 0.55f, 1f), 2f, 0.5f, ConfigurePerfectionist);
             PersonalityDefinition child = FindOrCreate("Child", new Color(1f, 0.8f, 0.2f), 1.2f, 0.35f, ConfigureChild);
+            AssignChildAbilities(child);
             PersonalityDefinition protector = FindOrCreate("Protector", new Color(0.9f, 0.3f, 0.3f), 2.6f, 0.7f, ConfigureProtector);
 
             return new[] { perfectionist, child, protector };
@@ -41,6 +43,41 @@ namespace ProjectSplit.Character.Editor
             return definition;
         }
 
+        // Child can jump once more in the air and jump away from walls.
+        private static void AssignChildAbilities(PersonalityDefinition child)
+        {
+            var doubleJump = FindOrCreateAbility<DoubleJumpAbility>("DoubleJump");
+            var wallJump = FindOrCreateAbility<WallJumpAbility>("WallJump");
+
+            if (child.abilities != null && child.abilities.Length > 0)
+            {
+                return;
+            }
+
+            child.abilities = new AbilityDefinition[] { doubleJump, wallJump };
+            EditorUtility.SetDirty(child);
+            AssetDatabase.SaveAssets();
+        }
+
+        private static T FindOrCreateAbility<T>(string abilityName) where T : AbilityDefinition
+        {
+            string path = AbilitiesFolder + "/" + abilityName + ".asset";
+            var existing = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (existing != null)
+            {
+                return existing;
+            }
+
+            if (!AssetDatabase.IsValidFolder(AbilitiesFolder))
+            {
+                AssetDatabase.CreateFolder(DataFolder, "Abilities");
+            }
+
+            var ability = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(ability, path);
+            return ability;
+        }
+
         private static MovementParams FindOrCreateMovement(string personalityName, System.Action<MovementParams> configure)
         {
             string path = PersonalitiesFolder + "/" + personalityName + "Movement.asset";
@@ -58,6 +95,7 @@ namespace ProjectSplit.Character.Editor
 
         private static void ConfigurePerfectionist(MovementParams movement)
         {
+            movement.releaseGravityMultiplier = 8f;
         }
 
         private static void ConfigureChild(MovementParams movement)
@@ -67,6 +105,7 @@ namespace ProjectSplit.Character.Editor
             movement.groundDeceleration = 100f;
             movement.airAcceleration = 55f;
             movement.airDeceleration = 30f;
+            movement.releaseGravityMultiplier = 10f;
             movement.jumpHeight = 3.2f;
             movement.minJumpHeight = 0.9f;
             movement.timeToJumpApex = 0.38f;
@@ -83,6 +122,7 @@ namespace ProjectSplit.Character.Editor
             movement.minJumpHeight = 0.6f;
             movement.timeToJumpApex = 0.25f;
             movement.fallGravityMultiplier = 2f;
+            movement.releaseGravityMultiplier = 10f;
             movement.maxFallSpeed = 30f;
         }
 

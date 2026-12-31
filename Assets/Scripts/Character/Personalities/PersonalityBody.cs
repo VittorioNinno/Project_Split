@@ -17,6 +17,9 @@ namespace ProjectSplit.Character
         [Tooltip("Motor that receives the movement values of the personality.")]
         [SerializeField] private CharacterMotor motor;
 
+        [Tooltip("Optional. Receives the abilities of each personality.")]
+        [SerializeField] private CharacterAbilities abilities;
+
         [Header("Personality")]
         [Tooltip("Personality applied when the game starts.")]
         [SerializeField] private PersonalityDefinition initialPersonality;
@@ -26,6 +29,9 @@ namespace ProjectSplit.Character
 
         // The personality that is active now, or null before the first one is applied.
         public PersonalityDefinition Current { get; private set; }
+
+        // The active personality, or the one that will be applied when the game starts.
+        public PersonalityDefinition Preview => Current != null ? Current : initialPersonality;
 
         // Raised after a personality was applied.
         public event Action<PersonalityDefinition> Applied;
@@ -145,6 +151,11 @@ namespace ProjectSplit.Character
 
             motor.Reposition(position);
             motor.ApplyParameters(target.movementParams);
+
+            if (abilities != null)
+            {
+                abilities.SetAbilities(target.abilities);
+            }
 
             Current = target;
             Applied?.Invoke(target);

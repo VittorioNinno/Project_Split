@@ -21,6 +21,48 @@ namespace ProjectSplit.Character
             canJump = false;
         }
 
+        // True while a jump press is still remembered and was not used.
+        public bool HasPendingPress => jumpPending;
+
+        // Starts a jump in the air from the current height. It uses up the remembered press.
+        public void BeginAirJump(float currentHeight)
+        {
+            jumpStartHeight = currentHeight;
+            jumpBufferTimer = 0f;
+            coyoteTimer = 0f;
+            jumpPending = false;
+            canJump = false;
+        }
+
+        // Estimates the seconds left before the character lands, with the gravity that acts now.
+        // The distance is measured from the capsule to the ground below.
+        public float TimeToLand(MovementParams parameters, float speed, bool jumpHeld, float currentHeight, float distanceToGround)
+        {
+            float fallGravity = parameters.Gravity * parameters.fallGravityMultiplier;
+            float fallDistance = distanceToGround;
+            float fallSpeed = Mathf.Max(-speed, 0f);
+            float time = 0f;
+
+            if (speed > 0f)
+            {
+                float riseGravity = GetGravity(parameters, speed, jumpHeld, currentHeight);
+                time = speed / riseGravity;
+                fallDistance += speed * speed / (2f * riseGravity);
+                fallSpeed = 0f;
+            }
+
+            float maxSpeed = Mathf.Max(parameters.maxFallSpeed, 0.01f);
+            float accelerationTime = Mathf.Max(maxSpeed - fallSpeed, 0f) / fallGravity;
+            float accelerationDistance = fallSpeed * accelerationTime + 0.5f * fallGravity * accelerationTime * accelerationTime;
+
+            if (fallDistance <= accelerationDistance)
+            {
+                return time + (-fallSpeed + Mathf.Sqrt(fallSpeed * fallSpeed + 2f * fallGravity * fallDistance)) / fallGravity;
+            }
+
+            return time + accelerationTime + (fallDistance - accelerationDistance) / maxSpeed;
+        }
+
         // Keeps the jump measurements correct when the character is moved up or down during a jump.
         public void ShiftReference(float heightChange)
         {
@@ -67,7 +109,7 @@ namespace ProjectSplit.Character
         }
 
         // Returns the gravity that acts on the character at this moment.
-        // It is heavier when falling, and when rising after the jump button was released past the minimum height.
+        // It is heavier when falling, and heavier still when rising after the jump button was released past the minimum height.
         public float GetGravity(MovementParams parameters, float speed, bool jumpHeld, float currentHeight)
         {
             float gravity = parameters.Gravity;
@@ -79,7 +121,7 @@ namespace ProjectSplit.Character
 
             if (speed > 0f && !jumpHeld && parameters.minJumpHeight - (currentHeight - jumpStartHeight) <= 0f)
             {
-                return gravity * parameters.fallGravityMultiplier;
+                return gravity * parameters.releaseGravityMultiplier;
             }
 
             return gravity;
@@ -87,9 +129,10 @@ namespace ProjectSplit.Character
 
         // Applies gravity to the vertical speed and returns the new speed and the distance to travel.
         // The distance uses the average of the old and new speed, which keeps jump heights exact.
-        public VerticalStep CalculateVerticalStep(MovementParams parameters, float currentSpeed, bool grounded, bool jumpHeld, float currentHeight, float deltaTime)
+        public VerticalStep CalculateVerticalStep(MovementParams parameters, float currentSpeed, bool grounded, bool jumpHeld, float currentHeight, float deltaTime, float fallSpeedLimit = float.PositiveInfinity)
         {
-            float speed = currentSpeed;
+            float limit = Mathf.Min(parameters.maxFallSpeed, fallSpeedLimit);
+            float speed = Mathf.Max(currentSpeed, -limit);
             if (grounded && speed <= 0f)
             {
                 speed = 0f;
@@ -108,7 +151,7 @@ namespace ProjectSplit.Character
             float gravity = GetGravity(parameters, speed, jumpHeld, currentHeight);
 
             float previousSpeed = speed;
-            speed = Mathf.Max(speed - gravity * deltaTime, -parameters.maxFallSpeed);
+            speed = Mathf.Max(speed - gravity * deltaTime, -limit);
 
             return new VerticalStep(speed, (previousSpeed + speed) * 0.5f * deltaTime);
         }
