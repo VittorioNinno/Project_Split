@@ -135,6 +135,41 @@ namespace ProjectSplit.Character.Editor.Tests
             }
         }
 
+        [Test]
+        public void TheWellCanBeEnteredOnFootByEveryPersonality()
+        {
+            float floor = GameObject.Find("Floor B").GetComponent<Collider>().bounds.max.y;
+            float tallest = 0f;
+            float widest = 0f;
+            foreach (string personalityName in new[] { "Perfectionist", "Child", "Protector" })
+            {
+                PersonalityDefinition personality = Load(personalityName);
+                tallest = Mathf.Max(tallest, personality.capsuleHeight);
+                widest = Mathf.Max(widest, personality.capsuleRadius * 2f);
+            }
+
+            foreach (string wallName in new[] { "Wall Jump Left", "Wall Jump Right" })
+            {
+                float opening = GameObject.Find(wallName).GetComponent<Collider>().bounds.min.y - floor;
+                Assert.GreaterOrEqual(opening, tallest + 0.1f, wallName + " leaves too little height below it.");
+            }
+
+            float leftFace = GameObject.Find("Wall Jump Left").GetComponent<Collider>().bounds.max.x;
+            float rightFace = GameObject.Find("Wall Jump Right").GetComponent<Collider>().bounds.min.x;
+            Assert.GreaterOrEqual(rightFace - leftFace, widest);
+        }
+
+        [Test]
+        public void TheWellStartsAboveTheFloorButTheWallsAreTallEnoughToClimb()
+        {
+            float floor = GameObject.Find("Floor B").GetComponent<Collider>().bounds.max.y;
+            float leftTop = GameObject.Find("Wall Jump Left").GetComponent<Collider>().bounds.max.y;
+            float rightTop = GameObject.Find("Wall Jump Right").GetComponent<Collider>().bounds.max.y;
+
+            Assert.Greater(leftTop - floor, rightTop - floor);
+            Assert.Greater(rightTop - floor, 6f);
+        }
+
         private static float Gap(string before, string after)
         {
             return GameObject.Find(after).GetComponent<Collider>().bounds.min.x - GameObject.Find(before).GetComponent<Collider>().bounds.max.x;

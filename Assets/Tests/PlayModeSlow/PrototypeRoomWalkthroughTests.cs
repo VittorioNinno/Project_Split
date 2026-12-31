@@ -1,0 +1,399 @@
+using System.Collections;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace ProjectSplit.Character.Tests
+{
+    // Plays the real prototype room from the start position to the end platform with the real personalities.
+    // These tests are slow: run them before a commit with the Slow category.
+    [Category("Slow")]
+    public class PrototypeRoomWalkthroughTests : PersonalityTestFixture
+    {
+        private const string ScenePath = "Assets/Scenes/PrototypeRoom.unity";
+
+        private PersonalityDefinition[] personalities;
+        private CharacterAbilities abilities;
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheRoomCanBePlayedFromTheStartToTheEnd()
+        {
+            yield return LoadRoom();
+
+            yield return WalkToTheTunnel();
+            yield return CrossTheTunnel();
+            yield return ClimbTheWell();
+            yield return BreakTheBarrier();
+            yield return CrossTheFirstGap();
+            yield return CrossTheSecondGap();
+
+            Assert.Greater(body.position.x, 140.5f, "The character must stand on the end platform.");
+            Assert.IsTrue(motor.IsGrounded);
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheBarrierAndTheGapsAreReachedWithoutClimbingTheWell()
+        {
+            yield return LoadRoom();
+
+            yield return WalkToTheTunnel();
+            yield return CrossTheTunnel();
+            yield return WalkUnderTheWell();
+            yield return BreakTheBarrier();
+            yield return CrossTheFirstGap();
+            yield return CrossTheSecondGap();
+
+            Assert.Greater(body.position.x, 140.5f);
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EveryPersonalityWalksUnderTheWell()
+        {
+            yield return LoadRoom();
+
+            foreach (PersonalityDefinition personality in personalities)
+            {
+                Assert.IsTrue(personalityBody.TrySwitchTo(personality), "Cannot switch to " + personality.personalityName);
+                motor.Teleport(new Vector3(46f, personality.capsuleHeight * 0.5f + 0.03f, 0f));
+                yield return Steps(20);
+
+                Stick(1f);
+                yield return StepsUntil(() => body.position.x > 58f, 400);
+                Stick(0f);
+
+                Assert.Greater(body.position.x, 58f, personality.personalityName + " must walk under the well.");
+            }
+        }
+
+        // The room is unloaded so that the next tests start in an empty scene.
+        [UnityTearDown]
+        public IEnumerator UnloadRoom()
+        {
+            Scene room = SceneManager.GetSceneByPath(ScenePath);
+            Scene empty = SceneManager.CreateScene("Empty");
+            SceneManager.SetActiveScene(empty);
+
+            if (room.isLoaded)
+            {
+                yield return SceneManager.UnloadSceneAsync(room);
+            }
+        }
+
+        // Rooms
+
+        private IEnumerator LoadRoom()
+        {
+            AsyncOperation loading = EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            while (!loading.isDone)
+            {
+                yield return null;
+            }
+
+            player = GameObject.Find("Player");
+            body = player.GetComponent<Rigidbody>();
+            motor = player.GetComponent<CharacterMotor>();
+            personalityBody = player.GetComponent<PersonalityBody>();
+            abilities = player.GetComponent<CharacterAbilities>();
+            personalities = new[] { Load("Perfectionist"), Load("Child"), Load("Protector") };
+            perfectionist = personalities[0];
+            child = personalities[1];
+            protector = personalities[2];
+
+            yield return StepsUntil(() => motor.IsGrounded, 100);
+            yield return Steps(10);
+            Assert.IsTrue(motor.IsGrounded);
+            Assert.AreEqual(-10f, body.position.x, 0.2f, "The character must start at the start position.");
+        }
+
+        private IEnumerator WalkToTheTunnel()
+        {
+            Assert.IsTrue(personalityBody.TrySwitchTo(child));
+
+            // Over the low wall, the slope, the plateau and the pit.
+            yield return Walk(30f, new Jump(-8.9f, 25), new Jump(5.3f, 40));
+            Assert.IsTrue(motor.IsGrounded);
+            Assert.Greater(body.position.x, 29f);
+        }
+
+        private IEnumerator CrossTheTunnel()
+        {
+            yield return Walk(42f);
+            Assert.Greater(body.position.x, 41f, "Child must go through the tunnel.");
+        }
+
+        private IEnumerator WalkUnderTheWell()
+        {
+            yield return Walk(62f);
+            Assert.Greater(body.position.x, 61f);
+        }
+
+        private IEnumerator ClimbTheWell()
+        {
+            // Stand next to the left wall, jump along it and then jump from wall to wall.
+            yield return Walk(48f);
+            yield return PositionAt(50.4f);
+            Assert.AreEqual(50.4f, body.position.x, 0.06f, "The character must stand next to the left wall.");
+
+            float top = 9f;
+            float direction = 0f;
+            bool down = false;
+            int held = 0;
+
+            for (int step = 0; step < 900; step++)
+            {
+                float feet = FeetHeight();
+                if (feet > top + 0.2f && body.position.x > 53f)
+                {
+                    break;
+                }
+
+                int contact = abilities.WallJump.ContactSide;
+                if (!down && (step == 0 || contact != 0))
+                {
+                    down = true;
+                    held = 0;
+                    if (contact != 0)
+                    {
+                        direction = -contact;
+                    }
+                }
+                else if (down)
+                {
+                    held++;
+                    if (held >= 3 && motor.Velocity.y <= 0f)
+                    {
+                        down = false;
+                    }
+                }
+
+                Stick(feet > top + 0.2f ? 1f : direction);
+                Button(down);
+                yield return Steps(1);
+            }
+
+            Button(false);
+            Stick(1f);
+            yield return StepsUntil(() => motor.IsGrounded && FeetHeight() > top - 0.3f && body.position.x > 54f, 200);
+            Stick(0f);
+
+            Assert.IsTrue(motor.IsGrounded);
+            Assert.AreEqual(top, FeetHeight(), 0.3f, "Child must stand on the top of the well.");
+
+            // Down again: over the end of the top platform and the double jump platform.
+            yield return Walk(70f);
+            Assert.AreEqual(0f, FeetHeight(), 0.3f);
+        }
+
+        private IEnumerator BreakTheBarrier()
+        {
+            Assert.IsTrue(personalityBody.TrySwitchTo(protector));
+            var barrier = GameObject.Find("Breakable Barrier").GetComponent<BreakableBarrier>();
+
+            yield return Walk(74.5f);
+            Stick(0f);
+            yield return Steps(20);
+
+            Stick(1f);
+            yield return PressDash();
+            yield return StepsUntil(() => barrier.IsBroken, 40);
+
+            Assert.IsTrue(barrier.IsBroken, "The dash must break the barrier.");
+            yield return Steps(30);
+            Stick(0f);
+        }
+
+        private IEnumerator CrossTheFirstGap()
+        {
+            float edge = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.x;
+            float farEdge = GameObject.Find("Dash Middle Platform").GetComponent<Collider>().bounds.min.x;
+            yield return CrossWith(edge, farEdge, new GroundPlan(1, 6, 1, 28, 29, -1, 1, -1));
+        }
+
+        private IEnumerator CrossTheSecondGap()
+        {
+            float edge = GameObject.Find("Dash Middle Platform").GetComponent<Collider>().bounds.max.x;
+            float farEdge = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.min.x;
+            yield return CrossWith(edge, farEdge, new GroundPlan(1, 2, 1, 11, 23, 34, 1, 41));
+        }
+
+        // Walking, input and plans
+
+        private struct Jump
+        {
+            public float X;
+            public int HoldSteps;
+
+            public Jump(float x, int holdSteps)
+            {
+                X = x;
+                HoldSteps = holdSteps;
+            }
+        }
+
+        // Walks to a position. A jump starts when the character reaches its position and the button is held for its steps.
+        private IEnumerator Walk(float targetX, params Jump[] jumps)
+        {
+            int next = 0;
+            int holdLeft = 0;
+            for (int step = 0; step < 3000 && body.position.x < targetX; step++)
+            {
+                Stick(1f);
+
+                if (next < jumps.Length && body.position.x >= jumps[next].X)
+                {
+                    holdLeft = jumps[next].HoldSteps;
+                    next++;
+                }
+
+                Button(holdLeft > 0);
+                holdLeft = Mathf.Max(holdLeft - 1, 0);
+                yield return Steps(1);
+            }
+
+            Button(false);
+            Stick(0f);
+        }
+
+        // Moves slowly to a position and stops there.
+        private IEnumerator PositionAt(float x)
+        {
+            Button(false);
+            Dash(false);
+            for (int step = 0; step < 1500; step++)
+            {
+                float distance = x - body.position.x;
+                if (Mathf.Abs(distance) < 0.04f && Mathf.Abs(motor.Velocity.x) < 0.3f)
+                {
+                    break;
+                }
+
+                // The stick has a dead zone, so slow movement needs a value clearly above it.
+                float stick = Mathf.Sign(distance) * Mathf.Clamp(Mathf.Abs(distance) * 0.6f + 0.15f, 0.2f, 1f);
+                Stick(stick);
+                yield return Steps(1);
+            }
+
+            Stick(0f);
+            yield return Steps(25);
+        }
+
+        private struct GroundPlan
+        {
+            public int Jumper, DashBefore, SwitchBefore, ToProtector, SecondDash, SwitchBack, Target, DoubleJump;
+
+            public GroundPlan(int jumper, int dashBefore, int switchBefore, int toProtector, int secondDash, int switchBack, int target, int doubleJump)
+            {
+                Jumper = jumper;
+                DashBefore = dashBefore;
+                SwitchBefore = switchBefore;
+                ToProtector = toProtector;
+                SecondDash = secondDash;
+                SwitchBack = switchBack;
+                Target = target;
+                DoubleJump = doubleJump;
+            }
+        }
+
+        // Finds where the run of the plan takes off when it starts at rest, then starts the run so that the jump is at the edge.
+        private IEnumerator CrossWith(float edge, float farEdge, GroundPlan plan)
+        {
+            float offset = 0f;
+            yield return Switch(protector);
+            yield return PositionAt(edge - 15f);
+            float start = body.position.x;
+            yield return RunPlan(plan, true, 0f, value => offset = value - start);
+
+            Assert.IsTrue(personalityBody.TrySwitchTo(protector));
+            yield return PositionAt(edge - offset);
+            bool crossed = false;
+            yield return RunPlan(plan, false, farEdge, value => crossed = value > 0f);
+
+            Assert.IsTrue(crossed, "The plan must land on the far platform.");
+        }
+
+        private IEnumerator Switch(PersonalityDefinition personality)
+        {
+            personalityBody.TrySwitchTo(personality);
+            yield return Steps(1);
+        }
+
+        // Runs the plan. A dry run stops at the jump and reports where it is. A real run reports 1 when it lands beyond the far edge.
+        private IEnumerator RunPlan(GroundPlan plan, bool dry, float farEdge, System.Action<float> report)
+        {
+            Stick(1f);
+            for (int step = -60; step <= 200; step++)
+            {
+                if (plan.DashBefore > 0 && step == -plan.DashBefore) Dash(true);
+                else if (plan.DashBefore > 0 && step == -plan.DashBefore + 1) Dash(false);
+                if (plan.Jumper != 2 && step == -plan.SwitchBefore) personalityBody.TrySwitchTo(personalities[plan.Jumper]);
+
+                if (step == 0)
+                {
+                    if (dry)
+                    {
+                        report(body.position.x);
+                        Stick(0f);
+                        Button(false);
+                        yield break;
+                    }
+
+                    Button(true);
+                }
+
+                if (plan.ToProtector != -1 && step == plan.ToProtector) personalityBody.TrySwitchTo(protector);
+                if (plan.SecondDash != -1 && step == plan.SecondDash) Dash(true);
+                else if (plan.SecondDash != -1 && step == plan.SecondDash + 1) Dash(false);
+                if (plan.SwitchBack != -1 && step == plan.SwitchBack) personalityBody.TrySwitchTo(personalities[plan.Target]);
+                if (plan.DoubleJump != -1 && step == plan.DoubleJump - 1) Button(false);
+                if (plan.DoubleJump != -1 && step == plan.DoubleJump) Button(true);
+
+                yield return Steps(1);
+
+                if (!dry && step > 1 && motor.IsGrounded && body.position.x > farEdge)
+                {
+                    report(1f);
+                    Stick(0f);
+                    Button(false);
+                    yield break;
+                }
+
+                if (body.position.y < -3f)
+                {
+                    break;
+                }
+            }
+
+            report(0f);
+        }
+
+        private IEnumerator PressDash()
+        {
+            Dash(false);
+            yield return Steps(1);
+            Dash(true);
+            yield return Steps(2);
+            Dash(false);
+        }
+
+        private IEnumerator StepsUntil(System.Func<bool> condition, int maxFrames)
+        {
+            for (int frame = 0; frame < maxFrames; frame++)
+            {
+                yield return new WaitForFixedUpdate();
+
+                if (condition())
+                {
+                    yield break;
+                }
+            }
+        }
+
+        private static PersonalityDefinition Load(string personalityName)
+        {
+            return AssetDatabase.LoadAssetAtPath<PersonalityDefinition>("Assets/Data/Personalities/" + personalityName + ".asset");
+        }
+    }
+}
