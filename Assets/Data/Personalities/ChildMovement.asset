@@ -10,16 +10,16 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 5b5499addd2959b4aa6b4c16440ad697, type: 3}
-  m_Name: DefaultMovementParams
+  m_Name: ChildMovement
   m_EditorClassIdentifier: ProjectSplit.Character::ProjectSplit.Character.MovementParams
-  maxRunSpeed: 8
-  groundAcceleration: 70
-  groundDeceleration: 90
-  airAcceleration: 45
-  airDeceleration: 25
-  jumpHeight: 2.6
-  minJumpHeight: 0.7
-  timeToJumpApex: 0.4
+  maxRunSpeed: 9.5
+  groundAcceleration: 80
+  groundDeceleration: 100
+  airAcceleration: 55
+  airDeceleration: 30
+  jumpHeight: 3.2
+  minJumpHeight: 0.9
+  timeToJumpApex: 0.38
   coyoteTime: 0.1
   jumpBufferTime: 0.12
   fallGravityMultiplier: 1.8

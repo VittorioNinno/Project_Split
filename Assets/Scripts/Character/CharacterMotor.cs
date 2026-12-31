@@ -33,6 +33,9 @@ namespace ProjectSplit.Character
         public Vector2 Velocity => velocity;
         public bool IsGrounded => grounded;
 
+        // Layers the character collides with.
+        public LayerMask CollisionMask => collisionMask;
+
         // Swaps the parameter set, for example when the active personality changes.
         public MovementParams Parameters
         {
@@ -47,6 +50,15 @@ namespace ProjectSplit.Character
             velocity = Vector2.zero;
             grounded = false;
             jump.Reset();
+            body.position = position;
+            transform.position = position;
+        }
+
+        // Moves the character without touching its velocity or its jump state.
+        public void Reposition(Vector3 position)
+        {
+            position.z = lockedZ;
+            jump.ShiftReference(position.y - body.position.y);
             body.position = position;
             transform.position = position;
         }

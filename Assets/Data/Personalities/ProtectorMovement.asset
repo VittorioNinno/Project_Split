@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5b5499addd2959b4aa6b4c16440ad697, type: 3}
+  m_Name: ProtectorMovement
+  m_EditorClassIdentifier: ProjectSplit.Character::ProjectSplit.Character.MovementParams
+  maxRunSpeed: 5.5
+  groundAcceleration: 35
+  groundDeceleration: 55
+  airAcceleration: 20
+  airDeceleration: 12
+  jumpHeight: 1.8
+  minJumpHeight: 0.6
+  timeToJumpApex: 0.45
+  coyoteTime: 0.1
+  jumpBufferTime: 0.12
+  fallGravityMultiplier: 2.6
+  maxFallSpeed: 30
+  maxSlopeAngle: 40
+  skinWidth: 0.03
+  groundCheckDistance: 0.05
+  groundSnapDistance: 0.3

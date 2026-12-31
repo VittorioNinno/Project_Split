@@ -21,6 +21,12 @@ namespace ProjectSplit.Character
             canJump = false;
         }
 
+        // Keeps the jump measurements correct when the character is moved up or down during a jump.
+        public void ShiftReference(float heightChange)
+        {
+            jumpStartHeight += heightChange;
+        }
+
         // Counts down the coyote time and the jump buffer.
         // A jump is always possible from the ground and a press is always seen on the step it happens,
         // even when the coyote time or the jump buffer is 0.

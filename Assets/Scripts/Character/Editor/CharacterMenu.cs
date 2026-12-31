@@ -10,19 +10,25 @@ namespace ProjectSplit.Character.Editor
     {
         private const string MenuPath = "GameObject/Project Split/Character";
         private const string ActionsAssetName = "PlayerControls";
-        private const string ParametersFolder = "Assets/Data/Character";
-        private const string ParametersPath = ParametersFolder + "/DefaultMovementParams.asset";
 
         [MenuItem(MenuPath, false, 10)]
         private static void CreateCharacter(MenuCommand command)
         {
-            GameObject character = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            PersonalityDefinition[] personalities = PersonalityAssets.FindOrCreateAll();
+
+            var character = new GameObject("Character", typeof(CapsuleCollider));
             Undo.RegisterCreatedObjectUndo(character, "Create Character");
             character.name = GameObjectUtility.GetUniqueNameForSibling(null, "Character");
 
             StageUtility.PlaceGameObjectInCurrentStage(character);
             GameObjectUtility.SetParentAndAlign(character, command.context as GameObject);
             character.transform.position = GetSpawnPosition();
+
+            var capsule = character.GetComponent<CapsuleCollider>();
+            capsule.height = personalities[0].capsuleHeight;
+            capsule.radius = personalities[0].capsuleRadius;
+
+            Renderer visual = CreateVisual(character);
 
             var body = Undo.AddComponent<Rigidbody>(character);
             body.isKinematic = true;
@@ -34,11 +40,49 @@ namespace ProjectSplit.Character.Editor
 
             var motor = Undo.AddComponent<CharacterMotor>(character);
             AssignReference(motor, "input", input);
-            AssignReference(motor, "parameters", FindOrCreateParameters());
+            AssignReference(motor, "parameters", personalities[0].movementParams);
 
             Undo.AddComponent<FallRespawn>(character);
 
+            var personalityBody = Undo.AddComponent<PersonalityBody>(character);
+            AssignReference(personalityBody, "motor", motor);
+            AssignReference(personalityBody, "initialPersonality", personalities[0]);
+
+            var appearance = Undo.AddComponent<PersonalityAppearance>(character);
+            AssignReference(appearance, "body", personalityBody);
+            AssignReference(appearance, "visual", visual);
+
+            var switcher = Undo.AddComponent<PersonalitySwitcher>(character);
+            AssignReference(switcher, "input", input);
+            AssignReference(switcher, "body", personalityBody);
+            AssignPersonalities(switcher, personalities);
+
             Selection.activeGameObject = character;
+        }
+
+        // The visible capsule is a child without a collider, so its size can follow the personality.
+        private static Renderer CreateVisual(GameObject character)
+        {
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+            visual.name = "Visual";
+            Undo.RegisterCreatedObjectUndo(visual, "Create Character");
+            visual.transform.SetParent(character.transform, false);
+            return visual.GetComponent<Renderer>();
+        }
+
+        private static void AssignPersonalities(Object target, PersonalityDefinition[] personalities)
+        {
+            var serializedObject = new SerializedObject(target);
+            SerializedProperty list = serializedObject.FindProperty("personalities");
+            list.arraySize = personalities.Length;
+
+            for (int i = 0; i < personalities.Length; i++)
+            {
+                list.GetArrayElementAtIndex(i).objectReferenceValue = personalities[i];
+            }
+
+            serializedObject.ApplyModifiedProperties();
         }
 
         private static Vector3 GetSpawnPosition()
@@ -67,24 +111,6 @@ namespace ProjectSplit.Character.Editor
             }
 
             return AssetDatabase.LoadAssetAtPath<InputActionAsset>(AssetDatabase.GUIDToAssetPath(guids[0]));
-        }
-
-        private static MovementParams FindOrCreateParameters()
-        {
-            string[] guids = AssetDatabase.FindAssets("t:MovementParams");
-            if (guids.Length > 0)
-            {
-                return AssetDatabase.LoadAssetAtPath<MovementParams>(AssetDatabase.GUIDToAssetPath(guids[0]));
-            }
-
-            if (!AssetDatabase.IsValidFolder(ParametersFolder))
-            {
-                AssetDatabase.CreateFolder("Assets/Data", "Character");
-            }
-
-            var parameters = ScriptableObject.CreateInstance<MovementParams>();
-            AssetDatabase.CreateAsset(parameters, ParametersPath);
-            return parameters;
         }
     }
 }

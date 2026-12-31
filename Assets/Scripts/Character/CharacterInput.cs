@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -6,6 +7,7 @@ namespace ProjectSplit.Character
 {
     // Reads keyboard and gamepad input and keeps it until the motor consumes it.
     // By default it listens to every device. Assign devices to give each character its own.
+    // The copy of the actions is created when the component is enabled and destroyed when it is disabled.
     [DisallowMultipleComponent]
     [AddComponentMenu("Project Split/Character/Character Input")]
     public class CharacterInput : MonoBehaviour
@@ -23,14 +25,25 @@ namespace ProjectSplit.Character
         [Tooltip("Name of the jump button action.")]
         [SerializeField] private string jumpActionName = "Jump";
 
+        [Tooltip("Name of the button that selects the previous personality.")]
+        [SerializeField] private string previousPersonalityActionName = "PreviousPersonality";
+
+        [Tooltip("Name of the button that selects the next personality.")]
+        [SerializeField] private string nextPersonalityActionName = "NextPersonality";
+
         private InputActionAsset actions;
         private InputActionMap map;
         private InputAction moveAction;
         private InputAction jumpAction;
+        private InputAction previousPersonalityAction;
+        private InputAction nextPersonalityAction;
         private bool jumpPressedLatched;
 
         // Null means every device. An empty array means no device at all.
         private InputDevice[] assignedDevices;
+
+        // Raised with -1 or +1 when the player asks for the previous or the next personality.
+        public event Action<int> PersonalityStepRequested;
 
         // Horizontal axis in the range -1 to 1.
         public float Move { get; private set; }
@@ -66,19 +79,12 @@ namespace ProjectSplit.Character
             {
                 Debug.LogError("CharacterInput needs an input actions asset. The component was disabled.", this);
                 enabled = false;
-                return;
             }
-
-            // Each character owns a copy so that its devices can differ from the others.
-            actions = Instantiate(actionsAsset);
-            map = actions.FindActionMap(actionMapName, true);
-            moveAction = map.FindAction(moveActionName, true);
-            jumpAction = map.FindAction(jumpActionName, true);
-            ApplyDevices();
         }
 
         private void OnEnable()
         {
+            CreateActions();
             InputSystem.onDeviceChange += OnDeviceChange;
             map.Enable();
         }
@@ -86,16 +92,8 @@ namespace ProjectSplit.Character
         private void OnDisable()
         {
             InputSystem.onDeviceChange -= OnDeviceChange;
-            map.Disable();
+            DestroyActions();
             ClearInput();
-        }
-
-        private void OnDestroy()
-        {
-            if (actions != null)
-            {
-                Destroy(actions);
-            }
         }
 
         private void Update()
@@ -107,6 +105,41 @@ namespace ProjectSplit.Character
             {
                 jumpPressedLatched = true;
             }
+
+            if (previousPersonalityAction.WasPressedThisFrame())
+            {
+                PersonalityStepRequested?.Invoke(-1);
+            }
+
+            if (nextPersonalityAction.WasPressedThisFrame())
+            {
+                PersonalityStepRequested?.Invoke(1);
+            }
+        }
+
+        // Makes a private copy of the actions, so that each character can have its own devices.
+        private void CreateActions()
+        {
+            actions = InputActionAsset.FromJson(actionsAsset.ToJson());
+            map = actions.FindActionMap(actionMapName, true);
+            moveAction = map.FindAction(moveActionName, true);
+            jumpAction = map.FindAction(jumpActionName, true);
+            previousPersonalityAction = map.FindAction(previousPersonalityActionName, true);
+            nextPersonalityAction = map.FindAction(nextPersonalityActionName, true);
+            ApplyDevices();
+        }
+
+        private void DestroyActions()
+        {
+            if (actions == null)
+            {
+                return;
+            }
+
+            actions.Disable();
+            Destroy(actions);
+            actions = null;
+            map = null;
         }
 
         private void OnDeviceChange(InputDevice device, InputDeviceChange change)
@@ -116,7 +149,7 @@ namespace ProjectSplit.Character
                 || change == InputDeviceChange.Disconnected
                 || change == InputDeviceChange.Reconnected;
 
-            if (relevant && assignedDevices != null && System.Array.IndexOf(assignedDevices, device) >= 0)
+            if (relevant && assignedDevices != null && Array.IndexOf(assignedDevices, device) >= 0)
             {
                 ApplyDevices();
             }

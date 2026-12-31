@@ -8,6 +8,7 @@ namespace ProjectSplit.Character
         private const int HitBufferSize = 16;
 
         private readonly RaycastHit[] hitBuffer = new RaycastHit[HitBufferSize];
+        private readonly Collider[] overlapBuffer = new Collider[HitBufferSize];
         private readonly Rigidbody body;
         private readonly CapsuleCollider capsule;
 
@@ -31,6 +32,38 @@ namespace ProjectSplit.Character
             Vector3 center = position + Vector3.Scale(capsule.center, scale);
             bottom = center + Vector3.down * halfSegment;
             top = center + Vector3.up * halfSegment;
+        }
+
+        // Returns the points of a capsule of the given size, centered on a position.
+        public static void GetCapsulePoints(Vector3 position, float radius, float height, out Vector3 bottom, out Vector3 top)
+        {
+            float halfSegment = Mathf.Max(height * 0.5f - radius, 0f);
+            bottom = position + Vector3.down * halfSegment;
+            top = position + Vector3.up * halfSegment;
+        }
+
+        // Returns true when a capsule of the given size, centered on a position, touches anything but this character.
+        public bool Overlaps(Vector3 position, float radius, float height)
+        {
+            GetCapsulePoints(position, radius, height, out Vector3 bottom, out Vector3 top);
+
+            int count = Physics.OverlapCapsuleNonAlloc(
+                bottom,
+                top,
+                radius,
+                overlapBuffer,
+                CollisionMask,
+                QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
+            {
+                if (overlapBuffer[i].attachedRigidbody != body)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Casts the capsule and returns the nearest hit that is not this character.
