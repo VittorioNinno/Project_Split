@@ -60,6 +60,17 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
+        public void ProtectorIsHeavierThanChildButJumpsToItsDesignedHeight()
+        {
+            MovementParams child = Load("Child").movementParams;
+            MovementParams protector = Load("Protector").movementParams;
+
+            Assert.Greater(protector.Gravity, child.Gravity);
+            Assert.Greater(protector.Gravity * protector.fallGravityMultiplier, child.Gravity * child.fallGravityMultiplier);
+            Assert.AreEqual(1.8f, protector.jumpHeight, 1e-4f);
+        }
+
+        [Test]
         public void ThePersonalitiesHaveDistinctColors()
         {
             Assert.AreNotEqual(Load("Perfectionist").color, Load("Child").color);

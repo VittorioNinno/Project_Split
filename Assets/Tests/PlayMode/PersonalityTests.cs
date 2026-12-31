@@ -52,9 +52,9 @@ namespace ProjectSplit.Character.Tests
                 p.airDeceleration = 8f;
                 p.jumpHeight = 1.8f;
                 p.minJumpHeight = 0.6f;
-                p.timeToJumpApex = 0.45f;
-                p.fallGravityMultiplier = 2.6f;
-                p.maxFallSpeed = 28f;
+                p.timeToJumpApex = 0.25f;
+                p.fallGravityMultiplier = 2f;
+                p.maxFallSpeed = 30f;
             });
             protector = MakePersonality("Protector", Color.red, protectorMovement, 2.6f, 0.7f);
 
@@ -66,6 +66,8 @@ namespace ProjectSplit.Character.Tests
         [TearDown]
         public void DestroyPersonalityAssets()
         {
+            Time.captureDeltaTime = 0f;
+
             foreach (Object asset in createdAssets)
             {
                 Object.DestroyImmediate(asset);
@@ -144,7 +146,7 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
-        public IEnumerator SwitchInTheAirKeepsSpeedAndAppliesTheNewGravityAtOnce()
+        public IEnumerator SwitchWhileRisingKeepsTheHeightLeftToClimb()
         {
             Floor();
             CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
@@ -153,22 +155,119 @@ namespace ProjectSplit.Character.Tests
             Button(true);
             yield return Steps(8);
             Assert.IsFalse(motor.IsGrounded);
+            Assert.Greater(motor.Velocity.y, 0f);
 
             float feetBefore = body.position.y - player.GetComponent<CapsuleCollider>().height * 0.5f;
-            Vector2 velocityBefore = motor.Velocity;
+            float speedBefore = motor.Velocity.y;
+            float heightLeftBefore = speedBefore * speedBefore / (2f * perfectionist.movementParams.Gravity);
 
             Assert.IsTrue(personalityBody.TrySwitchTo(protector));
 
             float feetAfter = body.position.y - player.GetComponent<CapsuleCollider>().height * 0.5f;
             Assert.AreEqual(feetBefore, feetAfter, 1e-4f);
-            Assert.AreEqual(velocityBefore, motor.Velocity);
 
-            // The next steps use the gravity of the new personality.
+            float speedAfter = motor.Velocity.y;
+            Assert.AreEqual(speedBefore * Mathf.Sqrt(protector.movementParams.Gravity / perfectionist.movementParams.Gravity), speedAfter, 1e-4f);
+            float heightLeftAfter = speedAfter * speedAfter / (2f * protector.movementParams.Gravity);
+            Assert.AreEqual(heightLeftBefore, heightLeftAfter, 1e-3f);
+
+            // The next step uses the gravity of the new personality.
             yield return new WaitForFixedUpdate();
-            float speedBefore = motor.Velocity.y;
+            float speedNow = motor.Velocity.y;
             yield return new WaitForFixedUpdate();
-            float change = motor.Velocity.y - speedBefore;
-            Assert.AreEqual(-protector.movementParams.Gravity * PhysicsStep, change, 1e-3f);
+            Assert.AreEqual(-protector.movementParams.Gravity * PhysicsStep, motor.Velocity.y - speedNow, 1e-3f);
+        }
+
+        [UnityTest]
+        public IEnumerator SwitchWhileFallingKeepsTheSpeed()
+        {
+            Floor();
+            CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
+            yield return SettleAndResetCounters();
+
+            Button(true);
+            yield return Steps(25);
+            Button(false);
+            Assert.Less(motor.Velocity.y, 0f);
+            Assert.IsFalse(motor.IsGrounded);
+
+            Vector2 velocityBefore = motor.Velocity;
+            Assert.IsTrue(personalityBody.TrySwitchTo(child));
+            Assert.AreEqual(velocityBefore, motor.Velocity);
+        }
+
+        [UnityTest]
+        public IEnumerator ProtectorIsHeavierThanChildAndJumpsAsHighAsDesigned()
+        {
+            Assert.Greater(protector.movementParams.Gravity, child.movementParams.Gravity);
+            Assert.Greater(
+                protector.movementParams.Gravity * protector.movementParams.fallGravityMultiplier,
+                child.movementParams.Gravity * child.movementParams.fallGravityMultiplier);
+            Assert.AreEqual(1.8f, protector.movementParams.jumpHeight, 1e-4f);
+
+            Floor();
+            CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), protector);
+            yield return SettleAndResetCounters();
+
+            Button(true);
+            float peak = 0f;
+            for (int step = 0; step < 60; step++)
+            {
+                yield return new WaitForFixedUpdate();
+                peak = Mathf.Max(peak, FeetHeight());
+            }
+
+            Assert.AreEqual(1.8f, peak, 0.05f);
+        }
+
+        [UnityTest]
+        public IEnumerator MinimumJumpStillWorksAfterASwitch()
+        {
+            Floor();
+            CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
+            yield return SettleAndResetCounters();
+
+            Button(true);
+            yield return Steps(2);
+            Button(false);
+            Assert.IsTrue(personalityBody.TrySwitchTo(child));
+
+            float peak = 0f;
+            for (int step = 0; step < 60; step++)
+            {
+                yield return new WaitForFixedUpdate();
+                peak = Mathf.Max(peak, FeetHeight());
+            }
+
+            Assert.GreaterOrEqual(peak, child.movementParams.minJumpHeight - 0.1f);
+            Assert.Less(peak, child.movementParams.jumpHeight);
+        }
+
+        [UnityTest]
+        public IEnumerator NoSwitchPatternExceedsTheJumpHeightOfTheStartingPersonality()
+        {
+            Floor();
+            CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
+            yield return SettleAndResetCounters();
+            // One fixed step per frame, without waiting for real time.
+            Time.captureDeltaTime = PhysicsStep;
+
+            PersonalityDefinition[] all = { perfectionist, child, protector };
+            foreach (PersonalityDefinition start in all)
+            {
+                // Single switches at every step, and repeated switches every few steps.
+                for (int pattern = 0; pattern < 2; pattern++)
+                {
+                    for (int parameter = 1; parameter <= 30; parameter++)
+                    {
+                        float peak = 0f;
+                        yield return Jump(start, pattern, parameter, value => peak = value);
+                        Assert.LessOrEqual(peak, start.movementParams.jumpHeight + 0.1f,
+                            "Started as " + start.personalityName + ", pattern " + pattern + ", parameter " + parameter);
+                    }
+                }
+            }
+
         }
 
         [UnityTest]
@@ -446,6 +545,61 @@ namespace ProjectSplit.Character.Tests
         {
             string actual = personalityBody.Current != null ? personalityBody.Current.personalityName : "none";
             Assert.AreSame(expected, personalityBody.Current, "Expected " + expected.personalityName + " but it was " + actual + " (applied " + appliedCount + ", rejected " + rejectedCount + ")");
+        }
+
+        private float FeetHeight()
+        {
+            return body.position.y - player.GetComponent<CapsuleCollider>().height * 0.5f;
+        }
+
+        // Jumps with the button held. Pattern 0 switches once to every other personality at the given step;
+        // pattern 1 cycles to the next personality every given number of steps.
+        private IEnumerator Jump(PersonalityDefinition start, int pattern, int parameter, System.Action<float> reportPeak)
+        {
+            PersonalityDefinition[] all = { perfectionist, child, protector };
+
+            foreach (PersonalityDefinition single in all)
+            {
+                if (pattern == 0 && single == start)
+                {
+                    continue;
+                }
+
+                if (pattern == 1 && single != all[0])
+                {
+                    continue;
+                }
+
+                personalityBody.TrySwitchTo(start);
+                motor.Teleport(new Vector3(0f, start.capsuleHeight * 0.5f + 0.03f, 0f));
+                Button(false);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Button(true);
+
+                float peak = 0f;
+                int next = 0;
+                for (int step = 0; step < 70; step++)
+                {
+                    yield return new WaitForFixedUpdate();
+
+                    if (pattern == 0 && step == parameter)
+                    {
+                        personalityBody.TrySwitchTo(single);
+                    }
+                    else if (pattern == 1 && step % parameter == 0)
+                    {
+                        next = (next + 1) % all.Length;
+                        personalityBody.TrySwitchTo(all[next]);
+                    }
+
+                    peak = Mathf.Max(peak, FeetHeight());
+                }
+
+                reportPeak(Mathf.Max(peak, 0f));
+                Assert.LessOrEqual(peak, start.movementParams.jumpHeight + 0.1f,
+                    "Started as " + start.personalityName + ", pattern " + pattern + ", parameter " + parameter);
+            }
         }
 
         private void Floor()

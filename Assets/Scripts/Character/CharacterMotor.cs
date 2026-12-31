@@ -36,11 +36,20 @@ namespace ProjectSplit.Character
         // Layers the character collides with.
         public LayerMask CollisionMask => collisionMask;
 
+        // Movement values in use.
+        public MovementParams Parameters => parameters;
+
         // Swaps the parameter set, for example when the active personality changes.
-        public MovementParams Parameters
+        // While rising, the vertical speed is rescaled so the height still left to climb stays the same.
+        // Falling and horizontal speed are not changed.
+        public void ApplyParameters(MovementParams newParameters)
         {
-            get => parameters;
-            set => parameters = value;
+            if (!grounded && velocity.y > 0f)
+            {
+                velocity.y *= Mathf.Sqrt(newParameters.Gravity / parameters.Gravity);
+            }
+
+            parameters = newParameters;
         }
 
         // Places the character at a position and clears all motion.

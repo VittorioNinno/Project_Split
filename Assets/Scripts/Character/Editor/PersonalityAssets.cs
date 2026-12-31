@@ -81,8 +81,8 @@ namespace ProjectSplit.Character.Editor
             movement.airDeceleration = 12f;
             movement.jumpHeight = 1.8f;
             movement.minJumpHeight = 0.6f;
-            movement.timeToJumpApex = 0.45f;
-            movement.fallGravityMultiplier = 2.6f;
+            movement.timeToJumpApex = 0.25f;
+            movement.fallGravityMultiplier = 2f;
             movement.maxFallSpeed = 30f;
         }
 

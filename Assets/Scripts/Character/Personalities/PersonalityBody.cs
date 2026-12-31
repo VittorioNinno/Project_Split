@@ -144,7 +144,7 @@ namespace ProjectSplit.Character
             capsule.center = Vector3.zero;
 
             motor.Reposition(position);
-            motor.Parameters = target.movementParams;
+            motor.ApplyParameters(target.movementParams);
 
             Current = target;
             Applied?.Invoke(target);

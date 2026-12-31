@@ -19,10 +19,10 @@ MonoBehaviour:
   airDeceleration: 12
   jumpHeight: 1.8
   minJumpHeight: 0.6
-  timeToJumpApex: 0.45
+  timeToJumpApex: 0.25
   coyoteTime: 0.1
   jumpBufferTime: 0.12
-  fallGravityMultiplier: 2.6
+  fallGravityMultiplier: 2
   maxFallSpeed: 30
   maxSlopeAngle: 40
   skinWidth: 0.03
