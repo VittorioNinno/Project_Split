@@ -696,6 +696,33 @@ namespace ProjectSplit.Character.Tests
             Assert.IsFalse(barrier.IsBroken, "The barrier must come back once the space is free.");
         }
 
+        [UnityTest]
+        public IEnumerator AfterAFallTheCharacterAppearsAtTheLastRespawnPointItReached()
+        {
+            Floor();
+            CreateProtector(0f);
+            player.AddComponent<FallRespawn>();
+
+            var pointObject = new GameObject("Respawn Point");
+            pointObject.transform.position = new Vector3(6f, 1.5f, 0f);
+            var trigger = pointObject.AddComponent<BoxCollider>();
+            trigger.isTrigger = true;
+            trigger.size = new Vector3(1f, 6f, 8f);
+            pointObject.AddComponent<RespawnPoint>();
+            created.Add(pointObject);
+            yield return SettleAndResetCounters();
+
+            Stick(1f);
+            yield return StepsUntil(() => body.position.x > 7f, 200);
+            Stick(0f);
+            yield return Steps(3);
+
+            Place(30f, -20f);
+            yield return Steps(3);
+
+            Assert.AreEqual(6f, body.position.x, 0.05f);
+        }
+
         // Helpers
 
         private DashAbility MakeDash(float speed, float duration, float cooldown, float onGround, float inAir)

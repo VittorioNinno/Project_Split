@@ -85,25 +85,59 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
-        public void TheDashGapIsInTheRangeOnlyTheFullSequenceCrosses()
+        public void TheTwoGapsHaveTheRequestedWidths()
         {
-            float start = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.x;
-            float end = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.min.x;
-            float gap = end - start;
-
-            // Measured limits: 13.7 with a dash but no double jump, 15.0 with dash, switch to Child and double jump.
-            Assert.Greater(gap, 14.3f);
-            Assert.Less(gap, 14.9f);
+            Assert.AreEqual(12.5f, Gap("Floor C", "Dash Middle Platform"), 0.01f);
+            Assert.AreEqual(16.5f, Gap("Dash Middle Platform", "Dash End Platform"), 0.01f);
         }
 
         [Test]
-        public void TheBarrierStandsBeforeTheGap()
+        public void TheGapsAreAtTheSameHeight()
+        {
+            float floor = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.y;
+
+            Assert.AreEqual(floor, GameObject.Find("Dash Middle Platform").GetComponent<Collider>().bounds.max.y, 1e-3f);
+            Assert.AreEqual(floor, GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.max.y, 1e-3f);
+        }
+
+        [Test]
+        public void TheBarrierStandsBeforeTheFirstGapWithAFreeRunwayAfterIt()
         {
             float barrier = GameObject.Find("Breakable Barrier").GetComponent<Collider>().bounds.max.x;
-            float start = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.x;
+            float edge = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.x;
 
-            Assert.Less(barrier, start);
-            Assert.AreEqual(1.5f, start - barrier, 0.01f);
+            Assert.GreaterOrEqual(edge - barrier, 10f);
+        }
+
+        [Test]
+        public void EachGapHasARunwayAndARespawnPointBeforeIt()
+        {
+            float firstEdge = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.x;
+            float secondEdge = GameObject.Find("Dash Middle Platform").GetComponent<Collider>().bounds.max.x;
+            float firstPoint = GameObject.Find("Respawn Point 1").transform.position.x;
+            float secondPoint = GameObject.Find("Respawn Point 2").transform.position.x;
+            float middleStart = GameObject.Find("Dash Middle Platform").GetComponent<Collider>().bounds.min.x;
+
+            Assert.Less(firstPoint, GameObject.Find("Breakable Barrier").GetComponent<Collider>().bounds.min.x);
+            Assert.Greater(secondPoint, middleStart);
+            Assert.GreaterOrEqual(secondEdge - secondPoint, 10f);
+            Assert.Less(firstPoint, firstEdge);
+        }
+
+        [Test]
+        public void TheRespawnPointsAreTriggers()
+        {
+            foreach (string pointName in new[] { "Respawn Point 1", "Respawn Point 2" })
+            {
+                GameObject point = GameObject.Find(pointName);
+                Assert.IsNotNull(point.GetComponent<RespawnPoint>());
+                Assert.IsTrue(point.GetComponent<Collider>().isTrigger);
+            }
+        }
+
+        private static float Gap(string before, string after)
+        {
+            return GameObject.Find(after).GetComponent<Collider>().bounds.min.x - GameObject.Find(before).GetComponent<Collider>().bounds.max.x;
         }
 
         [Test]

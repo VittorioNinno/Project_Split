@@ -18,6 +18,12 @@ namespace ProjectSplit.Character
         // Raised after the character was sent back to its starting position.
         public event Action Respawned;
 
+        // Sets the position where the character appears after the next fall.
+        public void SetRespawnPosition(Vector3 position)
+        {
+            startPosition = position;
+        }
+
         private void Awake()
         {
             motor = GetComponent<CharacterMotor>();
