@@ -16,7 +16,8 @@ namespace ProjectSplit.Character
         }
 
         // Moves sideways, following the ground surface. Returns true when a wall stopped the move.
-        public bool MoveHorizontally(ref Vector3 position, float distance, bool grounded, Vector2 groundNormal, MovementParams parameters)
+        // A move that breaks barriers goes through the ones it hits, without slowing down.
+        public bool MoveHorizontally(ref Vector3 position, float distance, bool grounded, Vector2 groundNormal, MovementParams parameters, bool breaksBarriers = false)
         {
             Vector2 move = new Vector2(distance, 0f);
 
@@ -43,6 +44,13 @@ namespace ProjectSplit.Character
                 float moved = Mathf.Max(hit.distance - parameters.skinWidth, 0f);
                 Vector2 remaining = move / length * Mathf.Max(length - moved, 0f);
 
+                if (breaksBarriers && TryBreakBarrier(hit))
+                {
+                    move = remaining;
+                    i--;
+                    continue;
+                }
+
                 if (!grounded || normal.y < parameters.MinGroundNormalY)
                 {
                     return true;
@@ -53,6 +61,17 @@ namespace ProjectSplit.Character
             }
 
             return false;
+        }
+
+        private static bool TryBreakBarrier(RaycastHit hit)
+        {
+            if (!hit.collider.TryGetComponent(out BreakableBarrier barrier) || barrier.IsBroken)
+            {
+                return false;
+            }
+
+            barrier.Break();
+            return true;
         }
 
         // Moves up or down. Returns true when something stopped the move.

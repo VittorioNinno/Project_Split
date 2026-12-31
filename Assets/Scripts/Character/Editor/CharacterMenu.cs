@@ -89,6 +89,41 @@ namespace ProjectSplit.Character.Editor
             serializedObject.ApplyModifiedProperties();
         }
 
+        [MenuItem("GameObject/Project Split/Breakable Barrier", false, 11)]
+        private static void CreateBarrier(MenuCommand command)
+        {
+            GameObject barrier = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Undo.RegisterCreatedObjectUndo(barrier, "Create Breakable Barrier");
+            barrier.name = GameObjectUtility.GetUniqueNameForSibling(null, "Breakable Barrier");
+
+            StageUtility.PlaceGameObjectInCurrentStage(barrier);
+            GameObjectUtility.SetParentAndAlign(barrier, command.context as GameObject);
+            barrier.transform.position = GetSpawnPosition();
+            barrier.transform.localScale = new Vector3(0.5f, 3f, 1f);
+
+            var breakable = Undo.AddComponent<BreakableBarrier>(barrier);
+            AssignRespawns(breakable);
+
+            Selection.activeGameObject = barrier;
+        }
+
+        // The barrier listens to the respawn of the characters found in the scene.
+        private static void AssignRespawns(BreakableBarrier barrier)
+        {
+            FallRespawn[] respawns = Object.FindObjectsByType<FallRespawn>(FindObjectsSortMode.None);
+
+            var serializedObject = new SerializedObject(barrier);
+            SerializedProperty list = serializedObject.FindProperty("respawns");
+            list.arraySize = respawns.Length;
+
+            for (int i = 0; i < respawns.Length; i++)
+            {
+                list.GetArrayElementAtIndex(i).objectReferenceValue = respawns[i];
+            }
+
+            serializedObject.ApplyModifiedProperties();
+        }
+
         private static Vector3 GetSpawnPosition()
         {
             SceneView sceneView = SceneView.lastActiveSceneView;

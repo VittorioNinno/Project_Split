@@ -68,6 +68,7 @@ namespace ProjectSplit.Character
             velocity = Vector2.zero;
             grounded = false;
             jump.Reset();
+            abilities?.Dash.Cancel();
             body.position = position;
             transform.position = position;
         }
@@ -116,30 +117,34 @@ namespace ProjectSplit.Character
 
             jump.UpdateTimers(parameters, grounded, input.ConsumeJumpPressed(), deltaTime);
             UpdateAbilities(position, deltaTime);
-
-            if (abilities == null || !abilities.IsControlLocked)
-            {
-                velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
-            }
+            bool fadingAtStart = abilities != null && abilities.Dash.IsDecaying;
+            UpdateHorizontalSpeed(deltaTime);
 
             bool jumped = jump.TryStartJump(parameters, position.y, out float jumpSpeed);
             if (jumped)
             {
                 velocity.y = jumpSpeed;
                 grounded = false;
+                abilities?.Dash.End();
             }
             else
             {
                 jumped = TryJumpInAir(position);
             }
 
-            float slideLimit = abilities != null ? abilities.GetSlideLimit(input.Move, velocity.y) : float.PositiveInfinity;
-            VerticalStep step = jump.CalculateVerticalStep(parameters, velocity.y, grounded, input.JumpHeld, position.y, deltaTime, slideLimit);
+            if (fadingAtStart)
+            {
+                ApplyDashFade(deltaTime);
+            }
+
+            VerticalStep step = CalculateVerticalStep(position, deltaTime);
             velocity.y = step.Speed;
 
-            if (mover.MoveHorizontally(ref position, velocity.x * deltaTime, grounded, groundNormal, parameters))
+            bool dashing = abilities != null && abilities.IsDashing;
+            if (mover.MoveHorizontally(ref position, velocity.x * deltaTime, grounded, groundNormal, parameters, dashing))
             {
                 velocity.x = 0f;
+                abilities?.Dash.Cancel();
             }
 
             if (mover.MoveVertically(ref position, step.Distance, parameters))
@@ -155,6 +160,58 @@ namespace ProjectSplit.Character
             }
 
             body.MovePosition(position);
+        }
+
+        // A dash sets the horizontal speed. After it the extra speed fades away, and a wall jump locks the control.
+        // In every other case the player runs.
+        private void UpdateHorizontalSpeed(float deltaTime)
+        {
+            if (abilities == null)
+            {
+                velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
+                return;
+            }
+
+            if (abilities.IsDashing)
+            {
+                velocity.x = abilities.Dash.Direction * abilities.Dash.Speed;
+                return;
+            }
+
+            // While the extra speed fades, the fade is applied after the jumps of the step, see ApplyDashFade.
+            if (!abilities.Dash.IsDecaying && !abilities.IsControlLocked)
+            {
+                velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
+            }
+        }
+
+        // Fades the extra speed of a dash. A jump of the same step is counted first, so it keeps all the speed
+        // and the fade uses the rate of the air. A wall jump has already ended the fade and set its own push.
+        private void ApplyDashFade(float deltaTime)
+        {
+            if (!abilities.Dash.IsDecaying)
+            {
+                return;
+            }
+
+            velocity.x = abilities.Dash.ApplyDecay(velocity.x, parameters.maxRunSpeed, input.Move, grounded, deltaTime);
+
+            if (!abilities.Dash.IsDecaying && !abilities.IsControlLocked)
+            {
+                velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
+            }
+        }
+
+        // Gravity is suspended during a dash.
+        private VerticalStep CalculateVerticalStep(Vector3 position, float deltaTime)
+        {
+            if (abilities != null && abilities.IsDashing)
+            {
+                return new VerticalStep(0f, 0f);
+            }
+
+            float slideLimit = abilities != null ? abilities.GetSlideLimit(input.Move, velocity.y) : float.PositiveInfinity;
+            return jump.CalculateVerticalStep(parameters, velocity.y, grounded, input.JumpHeld, position.y, deltaTime, slideLimit);
         }
 
         // Refreshes the timers of the abilities and the wall the character is touching.
@@ -174,6 +231,7 @@ namespace ProjectSplit.Character
             }
 
             abilities.BeginStep(grounded, wallSide, deltaTime);
+            abilities.UpdateDash(grounded, input.Move, input.ConsumeDashPressed(), deltaTime);
         }
 
         // Uses the wall jump or the double jump when the jump button was pressed in the air.
@@ -201,6 +259,7 @@ namespace ProjectSplit.Character
             {
                 velocity.y = doubleJumpSpeed;
                 jump.BeginAirJump(position.y);
+                abilities.Dash.End();
                 return true;
             }
 

@@ -12,6 +12,7 @@ namespace ProjectSplit.Character
     {
         private readonly DoubleJumpController doubleJump = new DoubleJumpController();
         private readonly WallJumpController wallJump = new WallJumpController();
+        private readonly DashController dash = new DashController();
 
         // Double jump given by the active personality, or null.
         public DoubleJumpAbility DoubleJumpAbility { get; private set; }
@@ -19,11 +20,18 @@ namespace ProjectSplit.Character
         // Wall jump given by the active personality, or null.
         public WallJumpAbility WallJumpAbility { get; private set; }
 
+        // Dash given by the active personality, or null.
+        public DashAbility DashAbility { get; private set; }
+
+        public DashController Dash => dash;
         public DoubleJumpController DoubleJump => doubleJump;
         public WallJumpController WallJump => wallJump;
 
         // True while the horizontal control is ignored after a wall jump.
         public bool IsControlLocked => wallJump.IsControlLocked;
+
+        // True while a dash is going on.
+        public bool IsDashing => dash.IsActive;
 
         // True when the double jump can be used now.
         public bool CanDoubleJump => DoubleJumpAbility != null && !doubleJump.IsSpent;
@@ -33,6 +41,10 @@ namespace ProjectSplit.Character
         {
             DoubleJumpAbility = null;
             WallJumpAbility = null;
+            DashAbility = null;
+
+            // A dash does not survive a change of personality, but its speed does.
+            dash.End();
 
             if (abilities == null)
             {
@@ -49,6 +61,10 @@ namespace ProjectSplit.Character
                 {
                     WallJumpAbility = wallJumpAbility;
                 }
+                else if (ability is DashAbility dashAbility && DashAbility == null)
+                {
+                    DashAbility = dashAbility;
+                }
             }
         }
 
@@ -57,6 +73,18 @@ namespace ProjectSplit.Character
         {
             doubleJump.Update(grounded);
             wallJump.Update(grounded, wallSide, deltaTime);
+        }
+
+        // Updates the dash at the start of a physics step and starts it when the button was pressed.
+        public void UpdateDash(bool grounded, float moveInput, bool dashPressed, float deltaTime)
+        {
+            dash.ObserveInput(moveInput);
+            dash.Tick(deltaTime);
+
+            if (dashPressed)
+            {
+                dash.TryStart(DashAbility, grounded, moveInput);
+            }
         }
 
         // Restores the abilities as soon as the character is on the ground. The motor calls it
@@ -70,6 +98,7 @@ namespace ProjectSplit.Character
 
             doubleJump.Update(true);
             wallJump.RestoreOnGround();
+            dash.RestoreOnGround();
         }
 
         public float GetSlideLimit(float moveInput, float verticalSpeed)
@@ -80,7 +109,15 @@ namespace ProjectSplit.Character
         public bool TryWallJump(MovementParams movement, out Vector2 velocity)
         {
             velocity = Vector2.zero;
-            return WallJumpAbility != null && wallJump.TryJump(WallJumpAbility, movement, out velocity);
+            bool jumped = WallJumpAbility != null && wallJump.TryJump(WallJumpAbility, movement, out velocity);
+
+            // The push of the wall jump takes over from the dash and from the loss of its speed.
+            if (jumped)
+            {
+                dash.Cancel();
+            }
+
+            return jumped;
         }
 
         public bool TryDoubleJump(MovementParams movement, out float speed)

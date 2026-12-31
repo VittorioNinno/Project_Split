@@ -15,6 +15,7 @@ namespace ProjectSplit.Character.Editor
         private static Color SlopeColor => Color.magenta;
         private static Color DoubleJumpColor => new Color(0.4f, 1f, 0.4f);
         private static Color WallJumpColor => new Color(1f, 0.6f, 0.9f);
+        private static Color DashColor => new Color(1f, 0.5f, 0.1f);
 
         [DrawGizmo(GizmoType.Selected | GizmoType.Active)]
         private static void DrawGizmos(CharacterMotor motor, GizmoType gizmoType)
@@ -51,11 +52,28 @@ namespace ProjectSplit.Character.Editor
                     AbilityTrajectory.SimulateDoubleJump(parameters, doubleJump, Time.fixedDeltaTime, path);
                     DrawPath(path, origin, DoubleJumpColor, false);
                 }
+                else if (ability is DashAbility dash)
+                {
+                    DrawDashDistance(dash, origin);
+                }
                 else if (ability is WallJumpAbility wallJump)
                 {
                     AbilityTrajectory.SimulateWallJump(parameters, wallJump, Time.fixedDeltaTime, path);
                     DrawPath(path, origin, WallJumpColor, true);
                 }
+            }
+        }
+
+        // Draws how far one dash goes on each side, with a mark at the end.
+        private static void DrawDashDistance(DashAbility dash, Vector3 origin)
+        {
+            Gizmos.color = DashColor;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 end = origin + new Vector3(side * dash.Distance, 0f, 0f);
+                Gizmos.DrawLine(origin, end);
+                Gizmos.DrawLine(end + Vector3.down * 0.3f, end + Vector3.up * 0.3f);
             }
         }
 

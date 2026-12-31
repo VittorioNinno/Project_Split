@@ -23,6 +23,7 @@ namespace ProjectSplit.Character.Tests
         protected CharacterInput playerInput;
         protected float stickX;
         protected bool jumpDown;
+        protected bool dashDown;
 
         private float previousTimeScale;
         private float previousFixedDeltaTime;
@@ -46,6 +47,7 @@ namespace ProjectSplit.Character.Tests
             pad = InputSystem.AddDevice<Gamepad>();
             stickX = 0f;
             jumpDown = false;
+            dashDown = false;
 
             parameters = ScriptableObject.CreateInstance<MovementParams>();
             parameters.maxRunSpeed = 8f;
@@ -125,17 +127,24 @@ namespace ProjectSplit.Character.Tests
             PushInput();
         }
 
-        protected void PushInput()
+        protected void Dash(bool down)
         {
-            Push(pad, stickX, jumpDown);
+            dashDown = down;
+            PushInput();
         }
 
-        protected static void Push(Gamepad gamepad, float x, bool jump)
+        protected void PushInput()
         {
+            Push(pad, stickX, jumpDown, dashDown);
+        }
+
+        protected static void Push(Gamepad gamepad, float x, bool jump, bool dash = false)
+        {
+            uint buttons = (jump ? 1u << (int)GamepadButton.South : 0u) | (dash ? 1u << (int)GamepadButton.West : 0u);
             InputSystem.QueueStateEvent(gamepad, new GamepadState
             {
                 leftStick = new Vector2(x, 0f),
-                buttons = jump ? 1u << (int)GamepadButton.South : 0u
+                buttons = buttons
             });
         }
 

@@ -93,10 +93,13 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
-        public void OnlyChildHasAbilities()
+        public void EachPersonalityHasItsOwnAbilities()
         {
             Assert.AreEqual(0, Load("Perfectionist").abilities.Length);
-            Assert.AreEqual(0, Load("Protector").abilities.Length);
+
+            AbilityDefinition[] protectorAbilities = Load("Protector").abilities;
+            Assert.AreEqual(1, protectorAbilities.Length);
+            Assert.IsInstanceOf<DashAbility>(protectorAbilities[0]);
 
             AbilityDefinition[] childAbilities = Load("Child").abilities;
             Assert.AreEqual(2, childAbilities.Length);
@@ -145,6 +148,18 @@ namespace ProjectSplit.Character.Editor.Tests
 
             Assert.AreEqual(wallJump.jumpHeight, apex, 0.15f);
             Assert.Greater(path[path.Count - 1].x, 0f);
+        }
+
+        [Test]
+        public void ProtectorDashStartsWithTheAgreedValues()
+        {
+            var dash = (DashAbility)Load("Protector").abilities[0];
+
+            Assert.AreEqual(18f, dash.speed, 1e-4f);
+            Assert.AreEqual(0.22f, dash.duration, 1e-4f);
+            Assert.AreEqual(0.4f, dash.cooldown, 1e-4f);
+            Assert.AreEqual(40f, dash.exitDecelerationOnGround, 1e-4f);
+            Assert.AreEqual(12f, dash.exitDecelerationInAir, 1e-4f);
         }
 
         [Test]

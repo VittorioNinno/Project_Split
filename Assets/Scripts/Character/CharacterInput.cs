@@ -25,6 +25,9 @@ namespace ProjectSplit.Character
         [Tooltip("Name of the jump button action.")]
         [SerializeField] private string jumpActionName = "Jump";
 
+        [Tooltip("Name of the dash button action.")]
+        [SerializeField] private string dashActionName = "Dash";
+
         [Tooltip("Name of the button that selects the previous personality.")]
         [SerializeField] private string previousPersonalityActionName = "PreviousPersonality";
 
@@ -35,9 +38,11 @@ namespace ProjectSplit.Character
         private InputActionMap map;
         private InputAction moveAction;
         private InputAction jumpAction;
+        private InputAction dashAction;
         private InputAction previousPersonalityAction;
         private InputAction nextPersonalityAction;
         private bool jumpPressedLatched;
+        private bool dashPressedLatched;
 
         // Null means every device. An empty array means no device at all.
         private InputDevice[] assignedDevices;
@@ -63,6 +68,14 @@ namespace ProjectSplit.Character
         {
             assignedDevices = null;
             ApplyDevices();
+        }
+
+        // Returns true once for each dash press, even if it happened between two physics steps.
+        public bool ConsumeDashPressed()
+        {
+            bool pressed = dashPressedLatched;
+            dashPressedLatched = false;
+            return pressed;
         }
 
         // Returns true once for each jump press, even if it happened between two physics steps.
@@ -106,6 +119,11 @@ namespace ProjectSplit.Character
                 jumpPressedLatched = true;
             }
 
+            if (dashAction.WasPressedThisFrame())
+            {
+                dashPressedLatched = true;
+            }
+
             if (previousPersonalityAction.WasPressedThisFrame())
             {
                 PersonalityStepRequested?.Invoke(-1);
@@ -124,6 +142,7 @@ namespace ProjectSplit.Character
             map = actions.FindActionMap(actionMapName, true);
             moveAction = map.FindAction(moveActionName, true);
             jumpAction = map.FindAction(jumpActionName, true);
+            dashAction = map.FindAction(dashActionName, true);
             previousPersonalityAction = map.FindAction(previousPersonalityActionName, true);
             nextPersonalityAction = map.FindAction(nextPersonalityActionName, true);
             ApplyDevices();
@@ -189,6 +208,7 @@ namespace ProjectSplit.Character
             Move = 0f;
             JumpHeld = false;
             jumpPressedLatched = false;
+            dashPressedLatched = false;
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace ProjectSplit.Character
@@ -14,6 +15,9 @@ namespace ProjectSplit.Character
         private CharacterMotor motor;
         private Vector3 startPosition;
 
+        // Raised after the character was sent back to its starting position.
+        public event Action Respawned;
+
         private void Awake()
         {
             motor = GetComponent<CharacterMotor>();
@@ -25,6 +29,7 @@ namespace ProjectSplit.Character
             if (motor.isActiveAndEnabled && transform.position.y < minHeight)
             {
                 motor.Teleport(startPosition);
+                Respawned?.Invoke();
             }
         }
     }

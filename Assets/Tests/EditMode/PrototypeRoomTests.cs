@@ -65,6 +65,48 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
+        public void TheDashZoneHasABarrierThatRestoresAfterTheRespawn()
+        {
+            var barrier = GameObject.Find("Breakable Barrier").GetComponent<BreakableBarrier>();
+            Assert.IsNotNull(barrier);
+
+            var respawns = new SerializedObject(barrier).FindProperty("respawns");
+            Assert.AreEqual(1, respawns.arraySize);
+            Assert.IsNotNull(respawns.GetArrayElementAtIndex(0).objectReferenceValue);
+        }
+
+        [Test]
+        public void TheBarrierIsTooHighToJumpOver()
+        {
+            float top = GameObject.Find("Breakable Barrier").GetComponent<Collider>().bounds.max.y;
+            float highestJump = Load("Child").movementParams.jumpHeight + ((DoubleJumpAbility)Load("Child").abilities[0]).jumpHeight;
+
+            Assert.Greater(top, highestJump);
+        }
+
+        [Test]
+        public void TheDashGapIsInTheRangeOnlyTheFullSequenceCrosses()
+        {
+            float start = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.x;
+            float end = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.min.x;
+            float gap = end - start;
+
+            // Measured limits: 13.7 with a dash but no double jump, 15.0 with dash, switch to Child and double jump.
+            Assert.Greater(gap, 14.3f);
+            Assert.Less(gap, 14.9f);
+        }
+
+        [Test]
+        public void TheBarrierStandsBeforeTheGap()
+        {
+            float barrier = GameObject.Find("Breakable Barrier").GetComponent<Collider>().bounds.max.x;
+            float start = GameObject.Find("Floor C").GetComponent<Collider>().bounds.max.x;
+
+            Assert.Less(barrier, start);
+            Assert.AreEqual(1.5f, start - barrier, 0.01f);
+        }
+
+        [Test]
         public void TheShaftWallsAreCloseEnoughForTheWallJump()
         {
             float leftFace = GameObject.Find("Wall Jump Left").GetComponent<MeshCollider>().bounds.max.x;

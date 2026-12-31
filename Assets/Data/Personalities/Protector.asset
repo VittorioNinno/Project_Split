@@ -15,5 +15,7 @@ MonoBehaviour:
   personalityName: Protector
   color: {r: 0.9, g: 0.3, b: 0.3, a: 1}
   movementParams: {fileID: 11400000, guid: 26c4bba87e2fab94fb9a0610899cef8e, type: 2}
+  abilities:
+  - {fileID: 11400000, guid: 034e046ec1c1d4142a6c1b7c2ef5ae95, type: 2}
   capsuleHeight: 2.6
   capsuleRadius: 0.7

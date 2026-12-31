@@ -21,6 +21,8 @@ namespace ProjectSplit.Character.Editor
             AssignChildAbilities(child);
             PersonalityDefinition protector = FindOrCreate("Protector", new Color(0.9f, 0.3f, 0.3f), 2.6f, 0.7f, ConfigureProtector);
 
+            AssignProtectorAbilities(protector);
+
             return new[] { perfectionist, child, protector };
         }
 
@@ -56,6 +58,21 @@ namespace ProjectSplit.Character.Editor
 
             child.abilities = new AbilityDefinition[] { doubleJump, wallJump };
             EditorUtility.SetDirty(child);
+            AssetDatabase.SaveAssets();
+        }
+
+        // Protector can dash.
+        private static void AssignProtectorAbilities(PersonalityDefinition protector)
+        {
+            var dash = FindOrCreateAbility<DashAbility>("Dash");
+
+            if (protector.abilities != null && protector.abilities.Length > 0)
+            {
+                return;
+            }
+
+            protector.abilities = new AbilityDefinition[] { dash };
+            EditorUtility.SetDirty(protector);
             AssetDatabase.SaveAssets();
         }
 
