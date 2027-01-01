@@ -108,7 +108,9 @@ namespace ProjectSplit.Character.Editor.Tests
         [Test]
         public void EachPersonalityHasItsOwnAbilities()
         {
-            Assert.AreEqual(0, Load("Perfectionist").abilities.Length);
+            AbilityDefinition[] perfectionistAbilities = Load("Perfectionist").abilities;
+            Assert.AreEqual(1, perfectionistAbilities.Length);
+            Assert.IsInstanceOf<StabilizeAbility>(perfectionistAbilities[0]);
 
             AbilityDefinition[] protectorAbilities = Load("Protector").abilities;
             Assert.AreEqual(1, protectorAbilities.Length);
@@ -118,6 +120,16 @@ namespace ProjectSplit.Character.Editor.Tests
             Assert.AreEqual(2, childAbilities.Length);
             Assert.IsInstanceOf<DoubleJumpAbility>(childAbilities[0]);
             Assert.IsInstanceOf<WallJumpAbility>(childAbilities[1]);
+        }
+
+        [Test]
+        public void PerfectionistStabilizeStartsWithTheAgreedValues()
+        {
+            var stabilize = (StabilizeAbility)Load("Perfectionist").abilities[0];
+
+            Assert.AreEqual(6f, stabilize.radius, 1e-4f);
+            Assert.AreEqual(4f, stabilize.duration, 1e-4f);
+            Assert.AreEqual(1f, stabilize.cooldown, 1e-4f);
         }
 
         [Test]

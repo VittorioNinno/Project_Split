@@ -19,6 +19,8 @@ namespace ProjectSplit.Character.Tests
         protected PersonalityBody personalityBody;
         protected Renderer visual;
         protected Keyboard keyboard;
+        protected StabilizeEmitter stabilizeEmitter;
+        protected StabilizeWave stabilizeWave;
 
         protected int appliedCount;
         protected int rejectedCount;
@@ -134,6 +136,15 @@ namespace ProjectSplit.Character.Tests
 
                 var abilitiesComponent = characterObject.AddComponent<CharacterAbilities>();
                 SetField(characterMotor, "abilities", abilitiesComponent);
+
+                var waveObject = new GameObject("Wave");
+                waveObject.transform.SetParent(characterObject.transform, false);
+                var wave = waveObject.AddComponent<StabilizeWave>();
+                var emitter = characterObject.AddComponent<StabilizeEmitter>();
+                SetField(emitter, "abilities", abilitiesComponent);
+                SetField(emitter, "wave", wave);
+                stabilizeEmitter = emitter;
+                stabilizeWave = wave;
 
                 var bodyComponent = characterObject.AddComponent<PersonalityBody>();
                 SetField(bodyComponent, "motor", characterMotor);

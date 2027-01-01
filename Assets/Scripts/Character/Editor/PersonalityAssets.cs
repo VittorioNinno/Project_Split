@@ -17,6 +17,7 @@ namespace ProjectSplit.Character.Editor
             EnsureFolder();
 
             PersonalityDefinition perfectionist = FindOrCreate("Perfectionist", new Color(0.25f, 0.55f, 1f), 2f, 0.5f, ConfigurePerfectionist);
+            AssignPerfectionistAbilities(perfectionist);
             PersonalityDefinition child = FindOrCreate("Child", new Color(1f, 0.8f, 0.2f), 1.2f, 0.35f, ConfigureChild);
             AssignChildAbilities(child);
             PersonalityDefinition protector = FindOrCreate("Protector", new Color(0.9f, 0.3f, 0.3f), 2.6f, 0.7f, ConfigureProtector);
@@ -58,6 +59,21 @@ namespace ProjectSplit.Character.Editor
 
             child.abilities = new AbilityDefinition[] { doubleJump, wallJump };
             EditorUtility.SetDirty(child);
+            AssetDatabase.SaveAssets();
+        }
+
+        // Perfectionist can stabilize the unstable platforms around.
+        private static void AssignPerfectionistAbilities(PersonalityDefinition perfectionist)
+        {
+            var stabilize = FindOrCreateAbility<StabilizeAbility>("Stabilize");
+
+            if (perfectionist.abilities != null && perfectionist.abilities.Length > 0)
+            {
+                return;
+            }
+
+            perfectionist.abilities = new AbilityDefinition[] { stabilize };
+            EditorUtility.SetDirty(perfectionist);
             AssetDatabase.SaveAssets();
         }
 

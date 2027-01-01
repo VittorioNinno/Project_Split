@@ -170,6 +170,81 @@ namespace ProjectSplit.Character.Editor.Tests
             Assert.Greater(rightTop - floor, 6f);
         }
 
+        [Test]
+        public void TheUnstableZoneHasTheSinglePlatformAndTheRowOfThree()
+        {
+            foreach (string platformName in new[] { "Unstable Single", "Unstable First", "Unstable Second", "Unstable Third" })
+            {
+                GameObject platformObject = GameObject.Find(platformName);
+                Assert.IsNotNull(platformObject, platformName);
+                Assert.IsNotNull(platformObject.GetComponent<UnstablePlatform>());
+                Assert.IsInstanceOf<BoxCollider>(platformObject.GetComponent<Collider>());
+                Assert.IsNotNull(platformObject.GetComponent<UnstablePlatform>().SlopeReference);
+            }
+
+            float ledgeEnd = GameObject.Find("Moving Zone Ledge").GetComponent<Collider>().bounds.max.x;
+            Assert.GreaterOrEqual(GameObject.Find("Unstable Single").GetComponent<Collider>().bounds.min.x, ledgeEnd);
+            Assert.GreaterOrEqual(GameObject.Find("Wall Right").GetComponent<Collider>().bounds.min.x, GameObject.Find("Stabilize Exit").GetComponent<Collider>().bounds.max.x);
+        }
+
+        [Test]
+        public void FromTheStartOfTheRowOnlyTheFirstTwoPlatformsAreInReachWithRoomToSpare()
+        {
+            var stabilize = (StabilizeAbility)Load("Perfectionist").abilities[0];
+            Vector3 start = GameObject.Find("Respawn Point 6").transform.position;
+            Vector3 second = GameObject.Find("Unstable Second").transform.position;
+
+            float toFirst = Distance("Unstable First", start);
+            float toSecond = Distance("Unstable Second", start);
+            float toThird = Distance("Unstable Third", start);
+
+            Assert.Less(toSecond + 0.5f, stabilize.radius, "the second platform is well inside the reach");
+            Assert.Greater(toThird - 0.5f, stabilize.radius, "the third platform is well outside the reach");
+            Assert.Less(toFirst, toSecond);
+            Assert.Less(Distance("Unstable Third", second), stabilize.radius, "from the second platform the third is in reach");
+        }
+
+        [Test]
+        public void TheThirdPlatformNeedsTheDoubleJumpOfChild()
+        {
+            float rise = GameObject.Find("Unstable Third").GetComponent<Collider>().bounds.max.y - GameObject.Find("Unstable Second").GetComponent<Collider>().bounds.max.y;
+            PersonalityDefinition child = Load("Child");
+            var doubleJump = (DoubleJumpAbility)child.abilities[0];
+
+            float singleJump = child.movementParams.jumpHeight;
+            foreach (string personalityName in new[] { "Perfectionist", "Protector" })
+            {
+                Assert.Less(Load(personalityName).movementParams.jumpHeight + 0.5f, rise, personalityName + " cannot jump that high");
+            }
+
+            Assert.Less(singleJump + 0.5f, rise, "a single jump of Child is not enough");
+            Assert.Greater(singleJump + doubleJump.jumpHeight - 1f, rise, "the double jump of Child is enough with room to spare");
+        }
+
+        [Test]
+        public void TheUnstableZoneHasRespawnPoints()
+        {
+            foreach (string pointName in new[] { "Respawn Point 5", "Respawn Point 6", "Respawn Point 7" })
+            {
+                GameObject point = GameObject.Find(pointName);
+                Assert.IsNotNull(point.GetComponent<RespawnPoint>(), pointName);
+                Assert.IsTrue(point.GetComponent<Collider>().isTrigger);
+            }
+        }
+
+        [Test]
+        public void TheCharacterCanStabilize()
+        {
+            var emitter = Object.FindAnyObjectByType<StabilizeEmitter>();
+            Assert.IsNotNull(emitter);
+            Assert.IsNotNull(emitter.GetComponentInChildren<StabilizeWave>());
+        }
+
+        private static float Distance(string platformName, Vector3 point)
+        {
+            return (GameObject.Find(platformName).GetComponent<Collider>().ClosestPoint(point) - point).magnitude;
+        }
+
         private static float Gap(string before, string after)
         {
             return GameObject.Find(after).GetComponent<Collider>().bounds.min.x - GameObject.Find(before).GetComponent<Collider>().bounds.max.x;

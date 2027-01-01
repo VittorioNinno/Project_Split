@@ -6,10 +6,8 @@ namespace ProjectSplit.Character
     // A platform that travels along a path of points, waiting at each of them.
     // It plans its move in FixedUpdate before the characters do, so a character can follow it within the same step.
     [DisallowMultipleComponent]
-    [DefaultExecutionOrder(-100)]
-    [RequireComponent(typeof(Rigidbody))]
     [AddComponentMenu("Project Split/Level/Moving Platform")]
-    public class MovingPlatform : MonoBehaviour
+    public class MovingPlatform : KinematicPlatform
     {
         private const int MaxPointsPerStep = 16;
 
@@ -39,8 +37,6 @@ namespace ProjectSplit.Character
         [Min(0f)]
         [SerializeField] private float pauseAtPoints = 1f;
 
-        private Rigidbody body;
-        private Vector3 origin;
         private Vector2[] waypoints;
         private Vector2 position;
         private int target;
@@ -51,67 +47,36 @@ namespace ProjectSplit.Character
         public IReadOnlyList<Vector2> Points => points;
 
         // Where the path starts: the position the platform had when the scene began.
-        public Vector3 PathOrigin => Application.isPlaying ? origin : transform.position;
-
-        // The kinematic body that moves the platform.
-        public Rigidbody Body => body;
+        public Vector3 PathOrigin => Application.isPlaying ? Origin : transform.position;
 
         public PathMode Mode => mode;
         public float Speed => speed;
 
-        // Where the platform will be when the current physics step ends. Its collider only gets there after the step,
-        // so a character that moves in the same step uses this position to know what the platform is about to hit.
-        public Vector2 PlannedPosition => position;
-
-        // How far the platform moves in the current physics step.
-        public Vector2 Delta { get; private set; }
-
-        // Speed of the platform in the current physics step, in units per second.
-        public Vector2 Velocity { get; private set; }
-
-        private void Reset()
+        protected override void Awake()
         {
-            var resetBody = GetComponent<Rigidbody>();
-            resetBody.isKinematic = true;
-            resetBody.useGravity = false;
-            resetBody.interpolation = RigidbodyInterpolation.Interpolate;
-        }
+            base.Awake();
 
-        private void Awake()
-        {
-            body = GetComponent<Rigidbody>();
-            body.isKinematic = true;
-            body.useGravity = false;
-            body.interpolation = RigidbodyInterpolation.Interpolate;
-            body.constraints = RigidbodyConstraints.FreezeRotation;
-
-            origin = transform.position;
-            position = origin;
+            position = Origin;
             BuildWaypoints();
             target = waypoints.Length > 1 ? 1 : 0;
             pauseLeft = pauseAtPoints;
         }
 
-        private void FixedUpdate()
+        protected override void Plan(float deltaTime, out Vector2 plannedPosition, out float angle)
         {
-            float deltaTime = Time.fixedDeltaTime;
-            Vector2 previous = position;
-
             Advance(deltaTime);
-
-            Delta = position - previous;
-            Velocity = Delta / deltaTime;
-            body.MovePosition(new Vector3(position.x, position.y, origin.z));
+            plannedPosition = position;
+            angle = 0f;
         }
 
         private void BuildWaypoints()
         {
             waypoints = new Vector2[points.Length + 1];
-            waypoints[0] = origin;
+            waypoints[0] = Origin;
 
             for (int i = 0; i < points.Length; i++)
             {
-                waypoints[i + 1] = (Vector2)origin + points[i];
+                waypoints[i + 1] = (Vector2)Origin + points[i];
             }
         }
 

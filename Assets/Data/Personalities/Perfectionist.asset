@@ -15,5 +15,7 @@ MonoBehaviour:
   personalityName: Perfectionist
   color: {r: 0.25, g: 0.55, b: 1, a: 1}
   movementParams: {fileID: 11400000, guid: f77bb48651d101447a14123711a9befc, type: 2}
+  abilities:
+  - {fileID: 11400000, guid: 5318cdb2071891a43844d40253a2cc52, type: 2}
   capsuleHeight: 2
   capsuleRadius: 0.5

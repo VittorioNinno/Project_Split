@@ -16,6 +16,9 @@ namespace ProjectSplit.Character.Editor
         private static Color DoubleJumpColor => new Color(0.4f, 1f, 0.4f);
         private static Color WallJumpColor => new Color(1f, 0.6f, 0.9f);
         private static Color DashColor => new Color(1f, 0.5f, 0.1f);
+        private static Color StabilizeColor => new Color(0.4f, 0.8f, 1f);
+
+        private const int CircleSegments = 48;
 
         [DrawGizmo(GizmoType.Selected | GizmoType.Active)]
         private static void DrawGizmos(CharacterMotor motor, GizmoType gizmoType)
@@ -56,11 +59,30 @@ namespace ProjectSplit.Character.Editor
                 {
                     DrawDashDistance(dash, origin);
                 }
+                else if (ability is StabilizeAbility stabilize)
+                {
+                    DrawCircle(origin, stabilize.radius, StabilizeColor);
+                }
                 else if (ability is WallJumpAbility wallJump)
                 {
                     AbilityTrajectory.SimulateWallJump(parameters, wallJump, Time.fixedDeltaTime, path);
                     DrawPath(path, origin, WallJumpColor, true);
                 }
+            }
+        }
+
+        // Draws the reach of Stabilize as a circle around the character.
+        private static void DrawCircle(Vector3 center, float radius, Color color)
+        {
+            Gizmos.color = color;
+            Vector3 previous = center + new Vector3(radius, 0f, 0f);
+
+            for (int i = 1; i <= CircleSegments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / CircleSegments;
+                Vector3 next = center + new Vector3(Mathf.Cos(angle), Mathf.Sin(angle), 0f) * radius;
+                Gizmos.DrawLine(previous, next);
+                previous = next;
             }
         }
 

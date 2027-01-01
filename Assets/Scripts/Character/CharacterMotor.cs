@@ -33,7 +33,7 @@ namespace ProjectSplit.Character
         private CollisionMover mover;
         private PlatformRider rider;
         private Collider groundCollider;
-        private MovingPlatform wallPlatform;
+        private KinematicPlatform wallPlatform;
         private float departureUp;
         private float lockedZ;
         private Vector2 velocity;
@@ -44,7 +44,7 @@ namespace ProjectSplit.Character
         public bool IsGrounded => grounded;
 
         // The moving platform under the feet, or null. While it is set, the horizontal speed is relative to the platform.
-        public MovingPlatform Platform => rider != null ? rider.Current : null;
+        public KinematicPlatform Platform => rider != null ? rider.Current : null;
 
         // Raised when a platform presses the character against something and the character cannot be freed.
         public event Action Squeezed;
@@ -267,7 +267,7 @@ namespace ProjectSplit.Character
             }
 
             abilities.BeginStep(grounded, wallSide, deltaTime);
-            abilities.UpdateDash(grounded, input.Move, input.ConsumeDashPressed(), deltaTime);
+            abilities.UpdateActiveAbility(grounded, input.Move, input.ConsumeAbilityPressed(), deltaTime);
         }
 
         // Uses the wall jump or the double jump when the jump button was pressed in the air.
@@ -339,9 +339,9 @@ namespace ProjectSplit.Character
         // The character then moves with the platform it stands on, or with the one it just left.
         private void UpdatePlatformContact(ref Vector3 position)
         {
-            MovingPlatform previous = rider.Current;
+            KinematicPlatform previous = rider.Current;
             rider.SetPlatform(grounded ? rider.FindPlatform(groundCollider) : null);
-            MovingPlatform next = rider.Current;
+            KinematicPlatform next = rider.Current;
 
             if (grounded)
             {
@@ -364,7 +364,7 @@ namespace ProjectSplit.Character
         // A jump from a platform takes the speed of the platform before the character moves in that step.
         private void TakePlatformSpeedForJump()
         {
-            MovingPlatform platform = grounded ? rider.Current : null;
+            KinematicPlatform platform = grounded ? rider.Current : null;
             if (platform == null)
             {
                 return;
@@ -376,7 +376,7 @@ namespace ProjectSplit.Character
         }
 
         // Walking off a platform gives the character its speed. Only the upward speed is kept.
-        private void LeavePlatform(MovingPlatform platform)
+        private void LeavePlatform(KinematicPlatform platform)
         {
             departureUp = Mathf.Max(platform.Velocity.y, 0f);
             velocity.y += departureUp;

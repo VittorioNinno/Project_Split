@@ -125,7 +125,7 @@ namespace ProjectSplit.Character.Tests
         {
             Stick(0f);
             Button(false);
-            Dash(false);
+            AbilityButton(false);
             yield return Steps(1);
             personalityBody.TrySwitchTo(protector);
             motor.Teleport(new Vector3(-27f, protector.capsuleHeight * 0.5f + 0.03f, 0f));
@@ -135,8 +135,8 @@ namespace ProjectSplit.Character.Tests
             Stick(1f);
             for (int step = -60; step <= 200; step++)
             {
-                if (dashBefore > 0 && step == -dashBefore) Dash(true);
-                else if (dashBefore > 0 && step == -dashBefore + 1) Dash(false);
+                if (dashBefore > 0 && step == -dashBefore) AbilityButton(true);
+                else if (dashBefore > 0 && step == -dashBefore + 1) AbilityButton(false);
                 if (jumper != 2 && step == -switchBefore) personalityBody.TrySwitchTo(personalities[jumper]);
                 if (step == 0)
                 {
@@ -145,8 +145,8 @@ namespace ProjectSplit.Character.Tests
                 }
 
                 if (toProtector != -1 && step == toProtector) personalityBody.TrySwitchTo(protector);
-                if (secondDash != -1 && step == secondDash) Dash(true);
-                else if (secondDash != -1 && step == secondDash + 1) Dash(false);
+                if (secondDash != -1 && step == secondDash) AbilityButton(true);
+                else if (secondDash != -1 && step == secondDash + 1) AbilityButton(false);
                 if (switchBack != -1 && step == switchBack) personalityBody.TrySwitchTo(personalities[target]);
                 if (doubleJumpStep != -1 && step == doubleJumpStep - 1) Button(false);
                 if (doubleJumpStep != -1 && step == doubleJumpStep) Button(true);

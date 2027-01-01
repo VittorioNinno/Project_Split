@@ -10,6 +10,7 @@ namespace ProjectSplit.Character.Editor
     {
         private const string MenuPath = "GameObject/Project Split/Character";
         private const string ActionsAssetName = "PlayerControls";
+        private const string WaveMaterialName = "StabilizeWave";
 
         [MenuItem(MenuPath, false, 10)]
         private static void CreateCharacter(MenuCommand command)
@@ -47,6 +48,8 @@ namespace ProjectSplit.Character.Editor
 
             Undo.AddComponent<FallRespawn>(character);
 
+            AddStabilize(character, abilities);
+
             var personalityBody = Undo.AddComponent<PersonalityBody>(character);
             AssignReference(personalityBody, "motor", motor);
             AssignReference(personalityBody, "abilities", abilities);
@@ -62,6 +65,25 @@ namespace ProjectSplit.Character.Editor
             AssignPersonalities(switcher, personalities);
 
             Selection.activeGameObject = character;
+        }
+
+        // The emitter carries out Stabilize. Its wave is a child that draws a ring.
+        private static void AddStabilize(GameObject character, CharacterAbilities abilities)
+        {
+            var waveObject = new GameObject("Stabilize Wave");
+            Undo.RegisterCreatedObjectUndo(waveObject, "Create Character");
+            waveObject.transform.SetParent(character.transform, false);
+
+            var wave = Undo.AddComponent<StabilizeWave>(waveObject);
+            string[] guids = AssetDatabase.FindAssets(WaveMaterialName + " t:Material");
+            if (guids.Length > 0)
+            {
+                waveObject.GetComponent<LineRenderer>().sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guids[0]));
+            }
+
+            var emitter = Undo.AddComponent<StabilizeEmitter>(character);
+            AssignReference(emitter, "abilities", abilities);
+            AssignReference(emitter, "wave", wave);
         }
 
         // The visible capsule is a child without a collider, so its size can follow the personality.
@@ -126,6 +148,39 @@ namespace ProjectSplit.Character.Editor
             body.interpolation = RigidbodyInterpolation.Interpolate;
 
             Selection.activeGameObject = platformObject;
+        }
+
+        [MenuItem("GameObject/Project Split/Unstable Platform", false, 13)]
+        private static void CreateUnstablePlatform(MenuCommand command)
+        {
+            var platformObject = new GameObject(GameObjectUtility.GetUniqueNameForSibling(null, "Unstable Platform"));
+            Undo.RegisterCreatedObjectUndo(platformObject, "Create Unstable Platform");
+            StageUtility.PlaceGameObjectInCurrentStage(platformObject);
+            GameObjectUtility.SetParentAndAlign(platformObject, command.context as GameObject);
+            platformObject.transform.position = GetSpawnPosition();
+
+            var collider = Undo.AddComponent<BoxCollider>(platformObject);
+            collider.size = new Vector3(4f, 0.5f, 8f);
+
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+            visual.name = "Visual";
+            Undo.RegisterCreatedObjectUndo(visual, "Create Unstable Platform");
+            visual.transform.SetParent(platformObject.transform, false);
+            visual.transform.localScale = collider.size;
+
+            var platform = Undo.AddComponent<UnstablePlatform>(platformObject);
+            AssignReference(platform, "visual", visual.transform);
+            AssignReference(platform, "slopeReference", FindWalkableSlopeReference());
+
+            Selection.activeGameObject = platformObject;
+        }
+
+        // Any movement parameters asset gives the walkable slope, which the tilt of the platform must respect.
+        private static MovementParams FindWalkableSlopeReference()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:MovementParams");
+            return guids.Length > 0 ? AssetDatabase.LoadAssetAtPath<MovementParams>(AssetDatabase.GUIDToAssetPath(guids[0])) : null;
         }
 
         // The barrier listens to the respawn of the characters found in the scene.

@@ -259,7 +259,7 @@ namespace ProjectSplit.Character.Tests
             yield return PressDash();
             Assert.IsTrue(abilities.Dash.IsSpent);
 
-            Dash(false);
+            AbilityButton(false);
             yield return StepsUntil(() => motor.IsGrounded, 200);
 
             Assert.IsTrue(motor.IsGrounded);
@@ -766,20 +766,20 @@ namespace ProjectSplit.Character.Tests
 
         private IEnumerator PressDash()
         {
-            Dash(false);
+            AbilityButton(false);
             yield return Steps(1);
-            Dash(true);
+            AbilityButton(true);
             yield return Steps(1);
-            Dash(false);
+            AbilityButton(false);
         }
 
         private IEnumerator PressDashUntil(System.Func<bool> reacted)
         {
-            Dash(false);
+            AbilityButton(false);
             yield return Steps(1);
-            Dash(true);
+            AbilityButton(true);
             yield return StepsUntil(reacted, 8);
-            Dash(false);
+            AbilityButton(false);
         }
 
         private IEnumerator PressJump()

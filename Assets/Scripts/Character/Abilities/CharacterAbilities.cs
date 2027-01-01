@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -13,6 +14,7 @@ namespace ProjectSplit.Character
         private readonly DoubleJumpController doubleJump = new DoubleJumpController();
         private readonly WallJumpController wallJump = new WallJumpController();
         private readonly DashController dash = new DashController();
+        private readonly StabilizeController stabilize = new StabilizeController();
 
         // Double jump given by the active personality, or null.
         public DoubleJumpAbility DoubleJumpAbility { get; private set; }
@@ -23,7 +25,14 @@ namespace ProjectSplit.Character
         // Dash given by the active personality, or null.
         public DashAbility DashAbility { get; private set; }
 
+        // Stabilize given by the active personality, or null.
+        public StabilizeAbility StabilizeAbility { get; private set; }
+
+        // Raised when Stabilize is used, with the ability that was used.
+        public event Action<StabilizeAbility> StabilizeUsed;
+
         public DashController Dash => dash;
+        public StabilizeController Stabilize => stabilize;
         public DoubleJumpController DoubleJump => doubleJump;
         public WallJumpController WallJump => wallJump;
 
@@ -42,6 +51,7 @@ namespace ProjectSplit.Character
             DoubleJumpAbility = null;
             WallJumpAbility = null;
             DashAbility = null;
+            StabilizeAbility = null;
 
             // A dash does not survive a change of personality, but its speed does.
             dash.End();
@@ -65,6 +75,10 @@ namespace ProjectSplit.Character
                 {
                     DashAbility = dashAbility;
                 }
+                else if (ability is StabilizeAbility stabilizeAbility && StabilizeAbility == null)
+                {
+                    StabilizeAbility = stabilizeAbility;
+                }
             }
         }
 
@@ -75,15 +89,23 @@ namespace ProjectSplit.Character
             wallJump.Update(grounded, wallSide, deltaTime);
         }
 
-        // Updates the dash at the start of a physics step and starts it when the button was pressed.
-        public void UpdateDash(bool grounded, float moveInput, bool dashPressed, float deltaTime)
+        // Updates the active ability at the start of a physics step and uses it when the button was pressed.
+        public void UpdateActiveAbility(bool grounded, float moveInput, bool abilityPressed, float deltaTime)
         {
             dash.ObserveInput(moveInput);
             dash.Tick(deltaTime);
+            stabilize.Tick(deltaTime);
 
-            if (dashPressed)
+            if (!abilityPressed)
             {
-                dash.TryStart(DashAbility, grounded, moveInput);
+                return;
+            }
+
+            dash.TryStart(DashAbility, grounded, moveInput);
+
+            if (stabilize.TryStart(StabilizeAbility))
+            {
+                StabilizeUsed?.Invoke(StabilizeAbility);
             }
         }
 

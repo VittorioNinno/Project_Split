@@ -23,7 +23,7 @@ namespace ProjectSplit.Character.Tests
         protected CharacterInput playerInput;
         protected float stickX;
         protected bool jumpDown;
-        protected bool dashDown;
+        protected bool abilityDown;
 
         private float previousTimeScale;
         private float previousFixedDeltaTime;
@@ -47,7 +47,7 @@ namespace ProjectSplit.Character.Tests
             pad = InputSystem.AddDevice<Gamepad>();
             stickX = 0f;
             jumpDown = false;
-            dashDown = false;
+            abilityDown = false;
 
             parameters = ScriptableObject.CreateInstance<MovementParams>();
             parameters.maxRunSpeed = 8f;
@@ -127,15 +127,15 @@ namespace ProjectSplit.Character.Tests
             PushInput();
         }
 
-        protected void Dash(bool down)
+        protected void AbilityButton(bool down)
         {
-            dashDown = down;
+            abilityDown = down;
             PushInput();
         }
 
         protected void PushInput()
         {
-            Push(pad, stickX, jumpDown, dashDown);
+            Push(pad, stickX, jumpDown, abilityDown);
         }
 
         protected static void Push(Gamepad gamepad, float x, bool jump, bool dash = false)
@@ -197,6 +197,34 @@ namespace ProjectSplit.Character.Tests
             SetField(platform, "speed", speed);
             SetField(platform, "pauseAtPoints", pause);
             SetField(platform, "mode", mode);
+
+            platformObject.SetActive(true);
+            created.Add(platformObject);
+            return platform;
+        }
+
+        // Builds an unstable platform with a look, as an object with a collider and a child without one.
+        protected UnstablePlatform BuildUnstablePlatform(Vector3 center, Vector3 size, float amplitude, float tilt = 0f, int seed = 1)
+        {
+            var platformObject = new GameObject("TestUnstablePlatform");
+            platformObject.SetActive(false);
+            platformObject.transform.position = center;
+            platformObject.AddComponent<BoxCollider>().size = size;
+
+            GameObject look = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(look.GetComponent<Collider>());
+            look.transform.SetParent(platformObject.transform, false);
+            look.transform.localScale = size;
+
+            var platform = platformObject.AddComponent<UnstablePlatform>();
+            SetField(platform, "amplitude", amplitude);
+            SetField(platform, "speed", 1f);
+            SetField(platform, "tilt", tilt);
+            SetField(platform, "seed", seed);
+            SetField(platform, "slopeReference", parameters);
+            SetField(platform, "settleDuration", 0.5f);
+            SetField(platform, "destabilizeDuration", 1f);
+            SetField(platform, "visual", look.transform);
 
             platformObject.SetActive(true);
             created.Add(platformObject);

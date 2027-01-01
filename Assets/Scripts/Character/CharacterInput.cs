@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 using UnityEngine.InputSystem;
 
 namespace ProjectSplit.Character
@@ -25,8 +26,9 @@ namespace ProjectSplit.Character
         [Tooltip("Name of the jump button action.")]
         [SerializeField] private string jumpActionName = "Jump";
 
-        [Tooltip("Name of the dash button action.")]
-        [SerializeField] private string dashActionName = "Dash";
+        [Tooltip("Name of the ability button action. Each personality uses its own ability with it.")]
+        [FormerlySerializedAs("abilityActionName")]
+        [SerializeField] private string abilityActionName = "Ability";
 
         [Tooltip("Name of the button that selects the previous personality.")]
         [SerializeField] private string previousPersonalityActionName = "PreviousPersonality";
@@ -38,11 +40,11 @@ namespace ProjectSplit.Character
         private InputActionMap map;
         private InputAction moveAction;
         private InputAction jumpAction;
-        private InputAction dashAction;
+        private InputAction abilityAction;
         private InputAction previousPersonalityAction;
         private InputAction nextPersonalityAction;
         private bool jumpPressedLatched;
-        private bool dashPressedLatched;
+        private bool abilityPressedLatched;
 
         // Null means every device. An empty array means no device at all.
         private InputDevice[] assignedDevices;
@@ -70,11 +72,11 @@ namespace ProjectSplit.Character
             ApplyDevices();
         }
 
-        // Returns true once for each dash press, even if it happened between two physics steps.
-        public bool ConsumeDashPressed()
+        // Returns true once for each ability press, even if it happened between two physics steps.
+        public bool ConsumeAbilityPressed()
         {
-            bool pressed = dashPressedLatched;
-            dashPressedLatched = false;
+            bool pressed = abilityPressedLatched;
+            abilityPressedLatched = false;
             return pressed;
         }
 
@@ -119,9 +121,9 @@ namespace ProjectSplit.Character
                 jumpPressedLatched = true;
             }
 
-            if (dashAction.WasPressedThisFrame())
+            if (abilityAction.WasPressedThisFrame())
             {
-                dashPressedLatched = true;
+                abilityPressedLatched = true;
             }
 
             if (previousPersonalityAction.WasPressedThisFrame())
@@ -142,7 +144,7 @@ namespace ProjectSplit.Character
             map = actions.FindActionMap(actionMapName, true);
             moveAction = map.FindAction(moveActionName, true);
             jumpAction = map.FindAction(jumpActionName, true);
-            dashAction = map.FindAction(dashActionName, true);
+            abilityAction = map.FindAction(abilityActionName, true);
             previousPersonalityAction = map.FindAction(previousPersonalityActionName, true);
             nextPersonalityAction = map.FindAction(nextPersonalityActionName, true);
             ApplyDevices();
@@ -208,7 +210,7 @@ namespace ProjectSplit.Character
             Move = 0f;
             JumpHeld = false;
             jumpPressedLatched = false;
-            dashPressedLatched = false;
+            abilityPressedLatched = false;
         }
     }
 }

@@ -102,6 +102,94 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
+        public void TheCharacterHasTheStabilizeEmitterAndItsWave()
+        {
+            EditorApplication.ExecuteMenuItem(MenuPath);
+            GameObject character = Selection.activeGameObject;
+
+            var emitter = character.GetComponent<StabilizeEmitter>();
+            Assert.IsNotNull(emitter);
+            Assert.AreSame(character.GetComponent<CharacterAbilities>(), GetReference(emitter, "abilities"));
+
+            var wave = GetReference(emitter, "wave") as StabilizeWave;
+            Assert.IsNotNull(wave);
+            Assert.AreSame(character.transform, wave.transform.parent);
+        }
+
+        [Test]
+        public void CreatesAnUnstablePlatformWithALookAndASlopeReference()
+        {
+            Assert.IsTrue(EditorApplication.ExecuteMenuItem("GameObject/Project Split/Unstable Platform"));
+
+            GameObject platformObject = Selection.activeGameObject;
+            var platform = platformObject.GetComponent<UnstablePlatform>();
+            Assert.IsNotNull(platform);
+            Assert.IsNotNull(platformObject.GetComponent<BoxCollider>());
+            Assert.IsTrue(platformObject.GetComponent<Rigidbody>().isKinematic);
+            Assert.AreEqual(0f, platformObject.transform.position.z, 1e-4f);
+
+            var look = GetReference(platform, "visual") as Transform;
+            Assert.IsNotNull(look);
+            Assert.IsNull(look.GetComponent<Collider>());
+            Assert.IsNotNull(GetReference(platform, "slopeReference"));
+        }
+
+        [Test]
+        public void TheUnstablePlatformInspectorWarnsAboutTheLookAndTheSlopeReference()
+        {
+            var platformObject = new GameObject("Platform", typeof(BoxCollider), typeof(UnstablePlatform));
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(platformObject.GetComponent<UnstablePlatform>());
+
+            var warnings = editor.CreateInspectorGUI().Query<HelpBox>().ToList();
+
+            Assert.AreEqual(2, warnings.Count);
+            Assert.IsTrue(warnings.Exists(warning => warning.text.Contains("look")));
+            Assert.IsTrue(warnings.Exists(warning => warning.text.Contains("slope reference")));
+
+            Object.DestroyImmediate(editor);
+            Object.DestroyImmediate(platformObject);
+        }
+
+        [Test]
+        public void TheUnstablePlatformInspectorWarnsWhenTheTiltIsSteeperThanTheWalkableSlope()
+        {
+            var movement = ScriptableObject.CreateInstance<MovementParams>();
+            movement.maxSlopeAngle = 30f;
+            var platformObject = new GameObject("Platform", typeof(BoxCollider), typeof(UnstablePlatform));
+            var platform = platformObject.GetComponent<UnstablePlatform>();
+            var serialized = new SerializedObject(platform);
+            serialized.FindProperty("slopeReference").objectReferenceValue = movement;
+            serialized.FindProperty("tilt").floatValue = 40f;
+            serialized.FindProperty("visual").objectReferenceValue = platformObject.transform;
+            serialized.ApplyModifiedProperties();
+
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(platform);
+            var warnings = editor.CreateInspectorGUI().Query<HelpBox>().ToList();
+
+            Assert.AreEqual(1, warnings.Count);
+            StringAssert.Contains("steeper", warnings[0].text);
+            Assert.AreEqual(30f, platform.MaxTilt, 1e-4f);
+
+            Object.DestroyImmediate(editor);
+            Object.DestroyImmediate(platformObject);
+            Object.DestroyImmediate(movement);
+        }
+
+        [Test]
+        public void TheStabilizeEmitterInspectorWarnsAboutMissingReferences()
+        {
+            var emitterObject = new GameObject("Emitter", typeof(StabilizeEmitter));
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(emitterObject.GetComponent<StabilizeEmitter>());
+
+            var warnings = editor.CreateInspectorGUI().Query<HelpBox>().ToList();
+
+            Assert.AreEqual(2, warnings.Count);
+
+            Object.DestroyImmediate(editor);
+            Object.DestroyImmediate(emitterObject);
+        }
+
+        [Test]
         public void CreatesAMovingPlatformWithAPathAndABoxCollider()
         {
             Assert.IsTrue(EditorApplication.ExecuteMenuItem("GameObject/Project Split/Moving Platform"));

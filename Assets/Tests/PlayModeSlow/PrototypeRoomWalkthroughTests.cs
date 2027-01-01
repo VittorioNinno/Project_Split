@@ -32,9 +32,13 @@ namespace ProjectSplit.Character.Tests
             Assert.Greater(body.position.x, 140.5f, "The character must stand on the end platform.");
 
             yield return RideTheMovingPlatforms();
-
             Assert.IsTrue(motor.IsGrounded);
             Assert.AreEqual(6f, FeetHeight(), 0.3f, "The character must stand on the high ledge.");
+
+            yield return CrossTheUnstablePlatforms();
+
+            Assert.IsTrue(motor.IsGrounded);
+            Assert.AreEqual(10f, FeetHeight(), 0.3f, "The character must stand on the last ledge.");
         }
 
         [UnityTest, Timeout(600000)]
@@ -118,7 +122,7 @@ namespace ProjectSplit.Character.Tests
             Assert.IsTrue(personalityBody.TrySwitchTo(child));
 
             // Over the low wall, the slope, the plateau and the pit.
-            yield return Walk(30f, new Jump(-8.9f, 25), new Jump(5.3f, 40));
+            yield return Walk(30f, new RunJump(-8.9f, 25), new RunJump(5.3f, 40));
             Assert.IsTrue(motor.IsGrounded);
             Assert.Greater(body.position.x, 29f);
         }
@@ -270,14 +274,83 @@ namespace ProjectSplit.Character.Tests
             Assert.Greater(body.position.x, ledge.min.x, "The character must stand on the ledge.");
         }
 
+        // Stabilizes and crosses the single unstable platform, then the three in a row with a double jump to the last one.
+        private IEnumerator CrossTheUnstablePlatforms()
+        {
+            UnstablePlatform single = GameObject.Find("Unstable Single").GetComponent<UnstablePlatform>();
+            UnstablePlatform first = GameObject.Find("Unstable First").GetComponent<UnstablePlatform>();
+            UnstablePlatform second = GameObject.Find("Unstable Second").GetComponent<UnstablePlatform>();
+            UnstablePlatform third = GameObject.Find("Unstable Third").GetComponent<UnstablePlatform>();
+
+            Assert.IsTrue(personalityBody.TrySwitchTo(perfectionist));
+            yield return PositionAt(189.5f);
+            yield return UseAbility();
+            yield return StepsUntil(() => single.State == UnstablePlatform.StabilityState.Stable, 200);
+            Assert.AreEqual(UnstablePlatform.StabilityState.Stable, single.State);
+
+            yield return Walk(205f, new RunJump(190.3f, 25), new RunJump(196.3f, 25));
+            Assert.IsTrue(motor.IsGrounded);
+            Assert.Greater(body.position.x, 199f, "The character must stand on the island.");
+
+            // From the start of the row only the first two platforms are in reach.
+            yield return PositionAt(208.6f);
+            yield return UseAbility();
+            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, first.State);
+            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, second.State);
+            Assert.AreEqual(UnstablePlatform.StabilityState.Unstable, third.State, "The third platform is out of reach.");
+            yield return StepsUntil(() => first.State == UnstablePlatform.StabilityState.Stable && second.State == UnstablePlatform.StabilityState.Stable, 200);
+
+            yield return Walk(215.1f, new RunJump(209.1f, 12), new RunJump(212.9f, 12));
+            Assert.AreEqual(6f, FeetHeight(), 0.3f, "The character must stand on the second platform.");
+            yield return PositionAt(215.1f);
+            yield return StepsUntil(() => abilities.Stabilize.CooldownLeft <= 0f, 100);
+            yield return UseAbility();
+            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, third.State, "From the second platform the third is in reach.");
+
+            Assert.IsTrue(personalityBody.TrySwitchTo(child));
+            yield return StepsUntil(() => third.State == UnstablePlatform.StabilityState.Stable, 200);
+            yield return DoubleJumpOnto(216.2f, 218.9f);
+            Assert.AreEqual(10f, FeetHeight(), 0.3f, "Child must land on the third platform.");
+
+            yield return Walk(226f, new RunJump(219.9f, 14));
+        }
+
+        private IEnumerator UseAbility()
+        {
+            AbilityButton(true);
+            yield return Steps(2);
+            AbilityButton(false);
+            yield return Steps(1);
+        }
+
+        // Jumps straight up from a position until the top of the jump, jumps again in the air
+        // and then moves over the platform above.
+        private IEnumerator DoubleJumpOnto(float jumpX, float landingX)
+        {
+            yield return PositionAt(jumpX);
+
+            Button(true);
+            yield return Steps(19);
+            Button(false);
+            yield return Steps(2);
+            Button(true);
+            yield return Steps(6);
+            Stick(1f);
+            yield return StepsUntil(() => body.position.x >= landingX, 100);
+            Button(false);
+            Stick(0f);
+            yield return StepsUntil(() => motor.IsGrounded, 200);
+            yield return Steps(10);
+        }
+
         // Walking, input and plans
 
-        private struct Jump
+        private struct RunJump
         {
             public float X;
             public int HoldSteps;
 
-            public Jump(float x, int holdSteps)
+            public RunJump(float x, int holdSteps)
             {
                 X = x;
                 HoldSteps = holdSteps;
@@ -285,7 +358,7 @@ namespace ProjectSplit.Character.Tests
         }
 
         // Walks to a position. A jump starts when the character reaches its position and the button is held for its steps.
-        private IEnumerator Walk(float targetX, params Jump[] jumps)
+        private IEnumerator Walk(float targetX, params RunJump[] jumps)
         {
             int next = 0;
             int holdLeft = 0;
@@ -312,7 +385,7 @@ namespace ProjectSplit.Character.Tests
         private IEnumerator PositionAt(float x)
         {
             Button(false);
-            Dash(false);
+            AbilityButton(false);
             for (int step = 0; step < 1500; step++)
             {
                 float distance = x - body.position.x;
@@ -377,8 +450,8 @@ namespace ProjectSplit.Character.Tests
             Stick(1f);
             for (int step = -60; step <= 200; step++)
             {
-                if (plan.DashBefore > 0 && step == -plan.DashBefore) Dash(true);
-                else if (plan.DashBefore > 0 && step == -plan.DashBefore + 1) Dash(false);
+                if (plan.DashBefore > 0 && step == -plan.DashBefore) AbilityButton(true);
+                else if (plan.DashBefore > 0 && step == -plan.DashBefore + 1) AbilityButton(false);
                 if (plan.Jumper != 2 && step == -plan.SwitchBefore) personalityBody.TrySwitchTo(personalities[plan.Jumper]);
 
                 if (step == 0)
@@ -395,8 +468,8 @@ namespace ProjectSplit.Character.Tests
                 }
 
                 if (plan.ToProtector != -1 && step == plan.ToProtector) personalityBody.TrySwitchTo(protector);
-                if (plan.SecondDash != -1 && step == plan.SecondDash) Dash(true);
-                else if (plan.SecondDash != -1 && step == plan.SecondDash + 1) Dash(false);
+                if (plan.SecondDash != -1 && step == plan.SecondDash) AbilityButton(true);
+                else if (plan.SecondDash != -1 && step == plan.SecondDash + 1) AbilityButton(false);
                 if (plan.SwitchBack != -1 && step == plan.SwitchBack) personalityBody.TrySwitchTo(personalities[plan.Target]);
                 if (plan.DoubleJump != -1 && step == plan.DoubleJump - 1) Button(false);
                 if (plan.DoubleJump != -1 && step == plan.DoubleJump) Button(true);
@@ -422,11 +495,11 @@ namespace ProjectSplit.Character.Tests
 
         private IEnumerator PressDash()
         {
-            Dash(false);
+            AbilityButton(false);
             yield return Steps(1);
-            Dash(true);
+            AbilityButton(true);
             yield return Steps(2);
-            Dash(false);
+            AbilityButton(false);
         }
 
         private IEnumerator StepsUntil(System.Func<bool> condition, int maxFrames)

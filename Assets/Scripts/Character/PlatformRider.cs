@@ -21,10 +21,10 @@ namespace ProjectSplit.Character
         private readonly CapsuleCollider capsule;
         private readonly Collider[] scratch = new Collider[OverlapBufferSize];
         private readonly Collider[] platformColliders = new Collider[OverlapBufferSize];
-        private readonly MovingPlatform[] platforms = new MovingPlatform[OverlapBufferSize];
+        private readonly KinematicPlatform[] platforms = new KinematicPlatform[OverlapBufferSize];
 
         private Collider lastCollider;
-        private MovingPlatform lastPlatform;
+        private KinematicPlatform lastPlatform;
 
         public PlatformRider(CapsuleCaster caster, CapsuleCollider capsule)
         {
@@ -33,13 +33,13 @@ namespace ProjectSplit.Character
         }
 
         // The platform the character stands on, or null.
-        public MovingPlatform Current { get; private set; }
+        public KinematicPlatform Current { get; private set; }
 
         // Upward speed of the platform under the feet. A platform that goes down gives nothing.
         public float UpwardSpeed => Current != null ? Mathf.Max(Current.Velocity.y, 0f) : 0f;
 
         // Remembers the platform the character stands on. Pass null when it is in the air or on fixed ground.
-        public void SetPlatform(MovingPlatform platform)
+        public void SetPlatform(KinematicPlatform platform)
         {
             Current = platform;
         }
@@ -51,7 +51,7 @@ namespace ProjectSplit.Character
         }
 
         // Finds the moving platform a collider belongs to, or null.
-        public MovingPlatform FindPlatform(Collider collider)
+        public KinematicPlatform FindPlatform(Collider collider)
         {
             if (collider == null)
             {
@@ -61,21 +61,21 @@ namespace ProjectSplit.Character
             if (collider != lastCollider)
             {
                 lastCollider = collider;
-                lastPlatform = collider.GetComponentInParent<MovingPlatform>();
+                lastPlatform = collider.GetComponentInParent<KinematicPlatform>();
             }
 
             return lastPlatform;
         }
 
         // Moves the character by what a platform moves in this step. Walls and ceilings can stop the move.
-        public void Carry(ref Vector3 position, MovingPlatform platform, float skinWidth)
+        public void Carry(ref Vector3 position, KinematicPlatform platform, float skinWidth)
         {
             if (platform == null)
             {
                 return;
             }
 
-            Vector2 delta = platform.Delta;
+            Vector2 delta = platform.DeltaAt(position);
 
             if (Mathf.Abs(delta.x) > MinimumMove)
             {
@@ -113,7 +113,7 @@ namespace ProjectSplit.Character
 
             for (int i = 0; i < found; i++)
             {
-                MovingPlatform platform = scratch[i].GetComponentInParent<MovingPlatform>();
+                KinematicPlatform platform = scratch[i].GetComponentInParent<KinematicPlatform>();
                 if (platform != null)
                 {
                     platformColliders[count] = scratch[i];
@@ -186,7 +186,7 @@ namespace ProjectSplit.Character
 
             for (int i = 0; i < found; i++)
             {
-                if (scratch[i].GetComponentInParent<MovingPlatform>() == null)
+                if (scratch[i].GetComponentInParent<KinematicPlatform>() == null)
                 {
                     return true;
                 }
@@ -203,15 +203,19 @@ namespace ProjectSplit.Character
             distance = 0f;
 
             Collider other = platformColliders[index];
-            MovingPlatform platform = platforms[index];
+            KinematicPlatform platform = platforms[index];
 
-            Vector3 offset = other.transform.position - platform.transform.position;
+            // A collider on a child keeps its place relative to the platform, turned with it.
+            Quaternion plannedRotation = platform.PlannedRotation;
+            Vector3 offset = Quaternion.Inverse(platform.transform.rotation) * (other.transform.position - platform.transform.position);
+            Vector3 turned = plannedRotation * offset;
             Vector2 planned = platform.PlannedPosition;
-            var otherPosition = new Vector3(planned.x + offset.x, planned.y + offset.y, other.transform.position.z);
+            var otherPosition = new Vector3(planned.x + turned.x, planned.y + turned.y, other.transform.position.z);
+            Quaternion otherRotation = plannedRotation * (Quaternion.Inverse(platform.transform.rotation) * other.transform.rotation);
 
             if (!Physics.ComputePenetration(
                     capsule, position, capsule.transform.rotation,
-                    other, otherPosition, other.transform.rotation,
+                    other, otherPosition, otherRotation,
                     out Vector3 escape, out float escapeDistance))
             {
                 return false;

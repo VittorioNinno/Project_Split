@@ -406,9 +406,9 @@ namespace ProjectSplit.Character.Tests
             yield return Settle();
 
             Stick(1f);
-            Dash(false);
+            AbilityButton(false);
             yield return Steps(1);
-            Dash(true);
+            AbilityButton(true);
             yield return Steps(40);
 
             float face = 7f;
@@ -540,11 +540,11 @@ namespace ProjectSplit.Character.Tests
         {
             float start = RelativeX(reference);
             Stick(1f);
-            Dash(false);
+            AbilityButton(false);
             yield return Steps(1);
-            Dash(true);
+            AbilityButton(true);
             yield return Steps(2);
-            Dash(false);
+            AbilityButton(false);
             yield return Steps(20);
 
             report(RelativeX(reference) - start);
