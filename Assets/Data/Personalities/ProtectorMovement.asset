@@ -12,11 +12,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5b5499addd2959b4aa6b4c16440ad697, type: 3}
   m_Name: ProtectorMovement
   m_EditorClassIdentifier: ProjectSplit.Character::ProjectSplit.Character.MovementParams
-  maxRunSpeed: 5.5
-  groundAcceleration: 35
-  groundDeceleration: 55
-  airAcceleration: 20
-  airDeceleration: 12
+  maxRunSpeed: 7.2
+  groundAcceleration: 24
+  groundDeceleration: 40
+  airAcceleration: 14
+  airDeceleration: 8
   jumpHeight: 1.8
   minJumpHeight: 0.6
   timeToJumpApex: 0.25
@@ -29,3 +29,6 @@ MonoBehaviour:
   skinWidth: 0.03
   groundCheckDistance: 0.05
   groundSnapDistance: 0.3
+  platformSpeedDecelerationOnGround: 40
+  platformSpeedDecelerationInAir: 12
+  squeezeNudgeDistance: 0.2

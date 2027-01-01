@@ -12,6 +12,9 @@ namespace ProjectSplit.Character
         private const float MinimumMove = 0.00001f;
         private const float PenetrationTolerance = 0.002f;
 
+        // A push whose direction is steeper than this, up or down, is not made by a platform that is too fast to stand on.
+        private const float VerticalPassThrough = 0.7f;
+
         // A platform made of several colliders can be entered across the seam between two of them, and pushing out of one
         // collider then pushes into the next. The character is moved along one axis, in steps, until it is free of all of them.
         private const float EscapeStep = 0.05f;
@@ -321,6 +324,15 @@ namespace ProjectSplit.Character
             }
 
             direction = flat.normalized;
+
+            // A platform that is too fast to stand on never lifts or lowers a character: it passes through it
+            // vertically, so it gives no free height. Running into the side of the character still pushes it.
+            if (!platform.CarriesCharacters && Mathf.Abs(direction.y) > VerticalPassThrough)
+            {
+                direction = Vector2.zero;
+                return false;
+            }
+
             distance = escapeDistance;
             return true;
         }

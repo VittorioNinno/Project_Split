@@ -151,6 +151,55 @@ namespace ProjectSplit.Character.Editor
             Selection.activeGameObject = platformObject;
         }
 
+        [MenuItem("GameObject/Project Split/Fast Moving Platform", false, 12)]
+        private static void CreateFastMovingPlatform(MenuCommand command)
+        {
+            var platformObject = new GameObject(GameObjectUtility.GetUniqueNameForSibling(null, "Fast Moving Platform"));
+            Undo.RegisterCreatedObjectUndo(platformObject, "Create Fast Moving Platform");
+            StageUtility.PlaceGameObjectInCurrentStage(platformObject);
+            GameObjectUtility.SetParentAndAlign(platformObject, command.context as GameObject);
+            platformObject.transform.position = GetSpawnPosition();
+
+            var collider = Undo.AddComponent<BoxCollider>(platformObject);
+            collider.size = new Vector3(6f, 0.5f, 8f);
+
+            GameObject visual = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Object.DestroyImmediate(visual.GetComponent<Collider>());
+            visual.name = "Visual";
+            Undo.RegisterCreatedObjectUndo(visual, "Create Fast Moving Platform");
+            visual.transform.SetParent(platformObject.transform, false);
+            visual.transform.localScale = collider.size;
+
+            var trailObject = new GameObject("Trail");
+            Undo.RegisterCreatedObjectUndo(trailObject, "Create Fast Moving Platform");
+            trailObject.transform.SetParent(platformObject.transform, false);
+            var trail = trailObject.AddComponent<TrailRenderer>();
+            trail.sharedMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/FastPlatformTrail.mat");
+
+            var platform = Undo.AddComponent<MovingPlatform>(platformObject);
+            var body = platformObject.GetComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+
+            var trailLook = Undo.AddComponent<FastPlatformTrail>(platformObject);
+            AssignReference(trailLook, "platform", platform);
+            AssignReference(trailLook, "trail", trail);
+
+            var serialized = new SerializedObject(platform);
+            serialized.FindProperty("speed").floatValue = 14f;
+            serialized.FindProperty("pauseAtPoints").floatValue = 0f;
+            serialized.FindProperty("gripSpeed").floatValue = 6f;
+            serialized.FindProperty("stoppable").boolValue = true;
+            serialized.FindProperty("stability.ownDuration").floatValue = 3f;
+            serialized.FindProperty("stability.destabilizeDuration").floatValue = 0.8f;
+            serialized.FindProperty("stability.settleDuration").floatValue = 0.15f;
+            serialized.FindProperty("visual").objectReferenceValue = visual.transform;
+            serialized.ApplyModifiedProperties();
+
+            Selection.activeGameObject = platformObject;
+        }
+
         [MenuItem("GameObject/Project Split/Unstable Platform", false, 13)]
         private static void CreateUnstablePlatform(MenuCommand command)
         {

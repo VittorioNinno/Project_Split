@@ -58,7 +58,7 @@ namespace ProjectSplit.Character
             for (int i = 0; i < count; i++)
             {
                 IStabilizable target = found[i].GetComponentInParent<IStabilizable>();
-                if (target == null || WasStabilized(target) || !IsWithinReach(found[i], ability.radius))
+                if (target == null || !target.AcceptsStabilize || WasStabilized(target) || !IsWithinReach(found[i], ability.radius))
                 {
                     continue;
                 }

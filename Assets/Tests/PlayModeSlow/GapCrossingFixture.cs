@@ -12,6 +12,9 @@ namespace ProjectSplit.Character.Tests
         protected PersonalityDefinition[] personalities;
         protected bool crossed;
 
+        // How far below the near floor the far side is.
+        protected float farDrop;
+
         // How far from the take-off point the feet come back to the height of the floor, when there is no far side.
         protected float reach;
 
@@ -43,7 +46,7 @@ namespace ProjectSplit.Character.Tests
 
             nearFloor.GetComponent<BoxCollider>().size = new Vector3(takeoff + 60f, 2f, 8f);
             nearFloor.transform.position = new Vector3((takeoff - 60f) * 0.5f, -1f, 0f);
-            farFloor.transform.position = new Vector3(float.IsInfinity(gapWidth) ? 10000f : takeoff + gapWidth + 4f, -1f, 0f);
+            farFloor.transform.position = new Vector3(float.IsInfinity(gapWidth) ? 10000f : takeoff + gapWidth + 4f, -1f - farDrop, 0f);
             Physics.SyncTransforms();
 
             crossed = false;

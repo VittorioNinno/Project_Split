@@ -34,6 +34,7 @@ namespace ProjectSplit.Character
         private PlatformRider rider;
         private Collider groundCollider;
         private KinematicPlatform wallPlatform;
+        private KinematicPlatform slipPlatform;
         private float departureUp;
         private float lockedZ;
         private Vector2 velocity;
@@ -81,6 +82,7 @@ namespace ProjectSplit.Character
             rider?.Clear();
             departureUp = 0f;
             wallPlatform = null;
+            slipPlatform = null;
             body.position = position;
             transform.position = position;
         }
@@ -132,6 +134,7 @@ namespace ProjectSplit.Character
             UpdateAbilities(position, deltaTime);
             bool fadingAtStart = IsFading;
             UpdateHorizontalSpeed(deltaTime);
+            SlipOffTooFastPlatform();
 
             bool jumped = jump.TryStartJump(parameters, position.y, out float jumpSpeed);
             if (jumped)
@@ -182,6 +185,18 @@ namespace ProjectSplit.Character
             }
 
             body.MovePosition(position);
+        }
+
+        // The character on top of a platform that is too fast to stand on slides away from its middle.
+        private void SlipOffTooFastPlatform()
+        {
+            if (slipPlatform == null || (abilities != null && abilities.IsDashing))
+            {
+                return;
+            }
+
+            float side = body.position.x >= slipPlatform.PlannedPosition.x ? 1f : -1f;
+            velocity.x = side * parameters.slipOffSpeed;
         }
 
         // A dash sets the horizontal speed. After it the extra speed fades away, and a wall jump locks the control.
@@ -259,6 +274,11 @@ namespace ProjectSplit.Character
                 if (wallSide != 0)
                 {
                     wallPlatform = rider.FindPlatform(wall);
+                    if (wallPlatform != null && !wallPlatform.CarriesCharacters)
+                    {
+                        wallPlatform = null;
+                        wallSide = 0;
+                    }
                 }
             }
             else if (grounded)
@@ -319,6 +339,7 @@ namespace ProjectSplit.Character
             bool wasGrounded = grounded;
             grounded = false;
             groundCollider = null;
+            slipPlatform = null;
 
             if (jumped || velocity.y > 0f)
             {
@@ -327,6 +348,15 @@ namespace ProjectSplit.Character
 
             if (mover.TryFindGround(ref position, wasGrounded, parameters, out Vector2 normal, out groundCollider))
             {
+                KinematicPlatform platform = rider.FindPlatform(groundCollider);
+                if (platform != null && !platform.CarriesCharacters)
+                {
+                    // Solid but not ground: no jump, no coyote time, no recharge, and the character slides off.
+                    slipPlatform = platform;
+                    groundCollider = null;
+                    return;
+                }
+
                 grounded = true;
                 groundNormal = normal;
                 velocity.y = 0f;

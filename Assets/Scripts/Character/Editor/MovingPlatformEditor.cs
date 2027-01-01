@@ -51,6 +51,38 @@ namespace ProjectSplit.Character.Editor
             {
                 Add(warnings, "The path has no points, so the platform does not move.");
             }
+
+            WarnAboutSpeed(warnings, platform);
+        }
+
+        private static void WarnAboutSpeed(VisualElement warnings, MovingPlatform platform)
+        {
+            bool fast = platform.Speed > platform.GripSpeed;
+
+            if (fast && !platform.IsStoppable)
+            {
+                Add(warnings, "The platform is faster than the grip speed and cannot be stopped, so nobody can ever stand on it. Turn on Stoppable or lower the speed.");
+            }
+
+            if (fast && platform.PauseAtPoints > 0f)
+            {
+                Add(warnings, "The platform pauses at the points of the path, and a pause below the grip speed lets characters board without stopping it. Set the pause to 0.");
+            }
+
+            if (fast && platform.GetComponentInChildren<FastPlatformTrail>() == null)
+            {
+                Add(warnings, "The platform is faster than the grip speed and has no Fast Platform Trail, so nothing tells the player that it is too fast to board.");
+            }
+
+            if (platform.IsStoppable && platform.Visual == null)
+            {
+                Add(warnings, "The look is missing, so the platform shows no colors and no warning. Use a child object with a renderer and no collider.");
+            }
+
+            if (platform.IsStoppable && !fast)
+            {
+                Add(warnings, "The platform is not faster than the grip speed, so it can always be boarded and stopping it is optional.");
+            }
         }
 
         private static void Add(VisualElement warnings, string message)

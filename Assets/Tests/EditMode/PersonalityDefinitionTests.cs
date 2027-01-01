@@ -60,6 +60,56 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
+        public void TopSpeedsStayWithinTenPercentOfPerfectionistAndTheDifferenceIsInTheControl()
+        {
+            MovementParams perfectionist = Load("Perfectionist").movementParams;
+            MovementParams child = Load("Child").movementParams;
+            MovementParams protector = Load("Protector").movementParams;
+
+            Assert.LessOrEqual(child.maxRunSpeed, perfectionist.maxRunSpeed * 1.1f + 1e-4f);
+            Assert.GreaterOrEqual(protector.maxRunSpeed, perfectionist.maxRunSpeed * 0.9f - 1e-4f);
+
+            Assert.Greater(child.groundAcceleration, perfectionist.groundAcceleration);
+            Assert.Greater(child.groundDeceleration, perfectionist.groundDeceleration);
+            Assert.Greater(child.airAcceleration, perfectionist.airAcceleration);
+            Assert.Greater(child.airDeceleration, perfectionist.airDeceleration);
+
+            Assert.Less(protector.groundAcceleration, perfectionist.groundAcceleration);
+            Assert.Less(protector.groundDeceleration, perfectionist.groundDeceleration);
+            Assert.Less(protector.airAcceleration, perfectionist.airAcceleration);
+            Assert.Less(protector.airDeceleration, perfectionist.airDeceleration);
+        }
+
+        [Test]
+        public void ChildReachesTwentyUnitsFirstAndProtectorLastFromStanding()
+        {
+            float perfectionist = TimeToRun(Load("Perfectionist").movementParams, 20f);
+            float child = TimeToRun(Load("Child").movementParams, 20f);
+            float protector = TimeToRun(Load("Protector").movementParams, 20f);
+
+            Assert.Less(child, perfectionist);
+            Assert.Less(perfectionist, protector);
+            Assert.Less(protector, perfectionist * 1.2f, "The slow start must not turn into a much slower run.");
+        }
+
+        private static float TimeToRun(MovementParams movement, float distance)
+        {
+            float speed = 0f;
+            float covered = 0f;
+            float time = 0f;
+            const float step = 0.02f;
+
+            while (covered < distance)
+            {
+                speed = RunController.CalculateSpeed(movement, speed, 1f, true, step);
+                covered += speed * step;
+                time += step;
+            }
+
+            return time;
+        }
+
+        [Test]
         public void ProtectorIsHeavierThanChildButJumpsToItsDesignedHeight()
         {
             MovementParams child = Load("Child").movementParams;

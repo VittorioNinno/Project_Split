@@ -7,8 +7,9 @@ namespace ProjectSplit.Character
     // It plans its move in FixedUpdate before the characters do, so a character can follow it within the same step.
     [DisallowMultipleComponent]
     [AddComponentMenu("Project Split/Level/Moving Platform")]
-    public class MovingPlatform : KinematicPlatform
+    public class MovingPlatform : KinematicPlatform, IStabilizable
     {
+        private const float StoppedSpeed = 1e-3f;
         private const int MaxPointsPerStep = 16;
 
         // How the platform goes through its points.
@@ -37,6 +38,33 @@ namespace ProjectSplit.Character
         [Min(0f)]
         [SerializeField] private float pauseAtPoints = 1f;
 
+        [Header("Grip")]
+        [Tooltip("Speed, in units per second, above which the platform is solid but is not ground (a fast platform uses about 6): it carries no one, gives no speed to a jump and does not restore the abilities.")]
+        [Min(0f)]
+        [SerializeField] private float gripSpeed = 20f;
+
+        [Header("Stabilize")]
+        [Tooltip("When on, the Stabilize ability stops the platform where it is, and it starts again from the same point when the stable time ends.")]
+        [SerializeField] private bool stoppable;
+
+        [Tooltip("Seconds to stop, seconds to start again, and the warning before the platform starts again. Set an own duration to replace the time of the ability.")]
+        [SerializeField] private StabilitySettings stability = new StabilitySettings(0.15f, 0.8f, 1f);
+
+        [Header("Look")]
+        [Tooltip("The object with the renderers of the platform. It has no collider, so it can shake without moving the platform. Only used when the platform can be stopped.")]
+        [SerializeField] private Transform visual;
+
+        [SerializeField] private StabilityLook look = new StabilityLook
+        {
+            unstableColor = new Color(0.25f, 0.5f, 0.95f),
+            stableColor = new Color(0.45f, 0.85f, 1f),
+            warningColor = new Color(0.9f, 1f, 1f)
+        };
+
+        private StabilityCycle cycle;
+        private Renderer[] renderers;
+        private MaterialPropertyBlock propertyBlock;
+        private Vector3 visualStart;
         private Vector2[] waypoints;
         private Vector2 position;
         private int target;
@@ -51,10 +79,53 @@ namespace ProjectSplit.Character
 
         public PathMode Mode => mode;
         public float Speed => speed;
+        public float GripSpeed => gripSpeed;
+        public bool IsStoppable => stoppable;
+        public float PauseAtPoints => pauseAtPoints;
+        public Transform Visual => visual;
+
+        // The times of the stop. Change them before the platform wakes up.
+        public StabilitySettings Stability => stability;
+
+        public StabilityState State => cycle.State;
+        public float StableTimeLeft => cycle.StableTimeLeft;
+        public bool IsWarning => cycle.IsWarning;
+
+        // How strong the movement is, from 0 (stopped) to 1 (full speed).
+        public float Instability => cycle.Instability;
+
+        // Speed along the path right now, in units per second. It is the speed the platform is asked to have,
+        // so it does not dip for a step when the platform turns round at the end of its path.
+        public float CurrentSpeed => stoppable ? speed * cycle.Instability : speed;
+
+        // True when the platform is faster than the grip speed, so it is not ground.
+        public bool IsTooFast => CurrentSpeed > gripSpeed;
+
+        public override bool CarriesCharacters => !IsTooFast;
+
+        public bool AcceptsStabilize => stoppable;
+
+        // Stops the platform for the given time, which starts when it has stopped.
+        // Using it on a platform that is already stopped starts the time again.
+        public void Stabilize(float duration)
+        {
+            if (stoppable)
+            {
+                cycle.Stabilize(stability.ResolveDuration(duration));
+            }
+        }
 
         protected override void Awake()
         {
             base.Awake();
+
+            cycle = new StabilityCycle(stability);
+            propertyBlock = new MaterialPropertyBlock();
+            if (stoppable && visual != null)
+            {
+                renderers = visual.GetComponentsInChildren<Renderer>();
+                visualStart = visual.localPosition;
+            }
 
             position = Origin;
             BuildWaypoints();
@@ -64,7 +135,14 @@ namespace ProjectSplit.Character
 
         protected override void Plan(float deltaTime, out Vector2 plannedPosition, out float angle)
         {
-            Advance(deltaTime);
+            float travelSpeed = speed;
+            if (stoppable)
+            {
+                cycle.Advance(deltaTime);
+                travelSpeed *= cycle.Instability;
+            }
+
+            Advance(deltaTime, travelSpeed);
             plannedPosition = position;
             angle = 0f;
         }
@@ -81,7 +159,7 @@ namespace ProjectSplit.Character
         }
 
         // Moves along the path for the given time, carrying the time left over from one point to the next.
-        private void Advance(float deltaTime)
+        private void Advance(float deltaTime, float travelSpeed)
         {
             if (waypoints.Length < 2)
             {
@@ -101,7 +179,12 @@ namespace ProjectSplit.Character
 
                 Vector2 toTarget = waypoints[target] - position;
                 float distance = toTarget.magnitude;
-                float reach = speed * timeLeft;
+                if (travelSpeed < StoppedSpeed)
+                {
+                    return;
+                }
+
+                float reach = travelSpeed * timeLeft;
 
                 if (reach < distance)
                 {
@@ -110,7 +193,7 @@ namespace ProjectSplit.Character
                 }
 
                 position = waypoints[target];
-                timeLeft -= distance / speed;
+                timeLeft -= distance / travelSpeed;
                 pauseLeft = pauseAtPoints;
                 ChooseNextTarget();
             }
@@ -138,8 +221,22 @@ namespace ProjectSplit.Character
             target += direction;
         }
 
+        private void Update()
+        {
+            if (renderers != null)
+            {
+                StabilityLook.Paint(renderers, propertyBlock, look.GetColor(cycle, Time.time));
+            }
+
+            if (stoppable && visual != null)
+            {
+                visual.localPosition = visualStart + look.GetShake(cycle, Time.time);
+            }
+        }
+
         private void OnValidate()
         {
+            gripSpeed = Mathf.Max(gripSpeed, 0f);
             speed = Mathf.Max(speed, 0.01f);
             pauseAtPoints = Mathf.Max(pauseAtPoints, 0f);
         }

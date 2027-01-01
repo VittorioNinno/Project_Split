@@ -33,6 +33,10 @@ namespace ProjectSplit.Character
         // Speed of the platform in the current physics step, in units per second.
         public Vector2 Velocity { get; private set; }
 
+        // False while the platform is too fast to stand on. It is still solid, but it is not ground: it carries no one
+        // and gives no speed to a jump.
+        public virtual bool CarriesCharacters => true;
+
         // Where the platform starts, fixed when the scene begins.
         protected Vector3 Origin { get; private set; }
 

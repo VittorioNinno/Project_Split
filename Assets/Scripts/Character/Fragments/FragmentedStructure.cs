@@ -92,6 +92,8 @@ namespace ProjectSplit.Character
         // The faint copies of the pieces.
         public IReadOnlyList<Renderer> Silhouettes => silhouettes;
 
+        public bool AcceptsStabilize => true;
+
         // Stabilizes the structure for the given time, which starts when it is whole.
         // Using it on a structure that is already stable starts the time again.
         public void Stabilize(float duration)

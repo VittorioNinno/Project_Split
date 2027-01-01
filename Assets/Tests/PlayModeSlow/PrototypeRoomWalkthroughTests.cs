@@ -381,6 +381,7 @@ namespace ProjectSplit.Character.Tests
 
             // Onto the vertical platform while it waits at the bottom.
             yield return PositionAt(island.max.x - 1f);
+            yield return StepsUntil(() => verticalBox.bounds.max.y > 1f, 1500);
             yield return StepsUntil(() => verticalBox.bounds.max.y < 0.05f, 1500);
             Stick(1f);
             yield return StepsUntil(() => motor.Platform == vertical, 120);

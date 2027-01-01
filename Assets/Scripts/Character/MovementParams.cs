@@ -68,6 +68,9 @@ namespace ProjectSplit.Character
         [Tooltip("Speed lost per second in the air by the speed taken from a moving platform, while it is above the top speed.")]
         [Min(0f)] public float platformSpeedDecelerationInAir = 12f;
 
+        [Tooltip("Speed, in units per second, with which the character slides off the top of a platform that is too fast to stand on.")]
+        [Min(0f)] public float slipOffSpeed = 3f;
+
         [Tooltip("Distance the character is moved to free itself when a platform presses it against something. If this is not enough, the character goes back to the respawn point.")]
         [Range(0f, 0.5f)] public float squeezeNudgeDistance = 0.2f;
 

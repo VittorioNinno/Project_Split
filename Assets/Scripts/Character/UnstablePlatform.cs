@@ -75,6 +75,8 @@ namespace ProjectSplit.Character
         // Where the platform is ordered to be: in play mode where it started, otherwise where it is.
         public Vector3 OrderedPosition => Application.isPlaying ? Origin : transform.position;
 
+        public bool AcceptsStabilize => true;
+
         // Stabilizes the platform for the given time, which starts when it reaches its ordered position.
         // Using it on a platform that is already stable starts the time again.
         public void Stabilize(float duration)
