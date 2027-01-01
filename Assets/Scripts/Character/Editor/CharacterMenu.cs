@@ -186,7 +186,7 @@ namespace ProjectSplit.Character.Editor
         // The barrier listens to the respawn of the characters found in the scene.
         private static void AssignRespawns(BreakableBarrier barrier)
         {
-            FallRespawn[] respawns = Object.FindObjectsByType<FallRespawn>(FindObjectsSortMode.None);
+            FallRespawn[] respawns = Object.FindObjectsByType<FallRespawn>();
 
             var serializedObject = new SerializedObject(barrier);
             SerializedProperty list = serializedObject.FindProperty("respawns");

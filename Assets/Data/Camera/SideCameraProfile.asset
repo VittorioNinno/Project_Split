@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a1b39829a8b2d584d80c6a124f3f049b, type: 3}
+  m_Name: SideCameraProfile
+  m_EditorClassIdentifier: ProjectSplit.CameraRig::ProjectSplit.CameraRig.SideCameraProfile
+  baseDistance: 14
+  feetHeightOffset: 0.12
+  lookAheadHeights: 0.5
+  idleLookFraction: 0.4
+  lookAheadSpeed: 8
+  turnDelay: 0.12
+  lookSmoothTime: 0.6
+  horizontalSmoothTime: 0.2
+  bandAboveHeights: 0.35
+  bandBelowHeights: 0.15
+  groundTolerance: 0.8
+  verticalSmoothTime: 0.3
+  fallLookHeights: 0.3
+  fallLookStartHeights: 0.35
+  fallLookFullHeights: 0.7
+  fallLookStartSpeed: 6
+  fallLookFullSpeed: 20
+  fallLookSmoothTime: 0.25
+  safeHalfWidth: 0.7
+  safeHalfHeight: 0.92
+  safeSoftness: 0.3
+  zoneTransitionTime: 0.8

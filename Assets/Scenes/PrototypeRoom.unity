@@ -3401,6 +3401,91 @@ MeshRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
+--- !u!1 &551327941
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 551327942}
+  - component: {fileID: 551327943}
+  m_Layer: 0
+  m_Name: Camera Zone Gap 2
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &551327942
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 551327941}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 125.5, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 600385105}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &551327943
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 551327941}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfdf88a5e95687647ac7327c0036a257, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectSplit.CameraRig::ProjectSplit.CameraRig.CameraZone
+  center: {x: 0, y: 0}
+  size: {x: 35, y: 40}
+  priority: 0
+  distance: 24
+  offset: {x: 7, y: 1}
+  lookAheadScale: 0
+--- !u!1 &600385104
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 600385105}
+  m_Layer: 0
+  m_Name: Camera Zones
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &600385105
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 600385104}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children:
+  - {fileID: 896054041}
+  - {fileID: 1601828098}
+  - {fileID: 551327942}
+  - {fileID: 1074357849}
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &621947315
 GameObject:
   m_ObjectHideFlags: 0
@@ -3510,6 +3595,7 @@ GameObject:
   - component: {fileID: 624653609}
   - component: {fileID: 624653612}
   - component: {fileID: 624653613}
+  - component: {fileID: 624653614}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -3707,6 +3793,20 @@ MonoBehaviour:
   m_EditorClassIdentifier: ProjectSplit.Character::ProjectSplit.Character.StabilizeEmitter
   abilities: {fileID: 624653612}
   wave: {fileID: 645579064}
+--- !u!114 &624653614
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 624653601}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e1c3be80982fe9c46a11047393d0ac1f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectSplit.CameraRig::ProjectSplit.CameraRig.SideCameraSubject
+  motor: {fileID: 624653604}
+  respawn: {fileID: 624653603}
 --- !u!1 &624943928
 GameObject:
   m_ObjectHideFlags: 0
@@ -4829,6 +4929,56 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &896054040
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 896054041}
+  - component: {fileID: 896054042}
+  m_Layer: 0
+  m_Name: Camera Zone Well
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &896054041
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 896054040}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 53, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 600385105}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &896054042
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 896054040}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfdf88a5e95687647ac7327c0036a257, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectSplit.CameraRig::ProjectSplit.CameraRig.CameraZone
+  center: {x: 0, y: 0}
+  size: {x: 22, y: 40}
+  priority: 0
+  distance: 22
+  offset: {x: 4, y: 3}
+  lookAheadScale: 0.3
 --- !u!1 &917465565
 GameObject:
   m_ObjectHideFlags: 0
@@ -6133,6 +6283,56 @@ Mesh:
       - serializedVersion: 1
         m_IndexStart: 0
         m_IndexCount: 0
+--- !u!1 &1074357848
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1074357849}
+  - component: {fileID: 1074357850}
+  m_Layer: 0
+  m_Name: Camera Zone Gap 3
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1074357849
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1074357848}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 154, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 600385105}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1074357850
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1074357848}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfdf88a5e95687647ac7327c0036a257, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectSplit.CameraRig::ProjectSplit.CameraRig.CameraZone
+  center: {x: 0, y: 0}
+  size: {x: 44, y: 40}
+  priority: 1
+  distance: 26
+  offset: {x: 6.5, y: 1.5}
+  lookAheadScale: 0
 --- !u!1 &1148429127
 GameObject:
   m_ObjectHideFlags: 0
@@ -9142,6 +9342,56 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 3, y: 0.5, z: 8}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!1 &1601828097
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1601828098}
+  - component: {fileID: 1601828099}
+  m_Layer: 0
+  m_Name: Camera Zone Gap 1
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1601828098
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1601828097}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 91, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 600385105}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1601828099
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1601828097}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dfdf88a5e95687647ac7327c0036a257, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectSplit.CameraRig::ProjectSplit.CameraRig.CameraZone
+  center: {x: 0, y: 0}
+  size: {x: 34, y: 40}
+  priority: 0
+  distance: 20
+  offset: {x: 6, y: 1}
+  lookAheadScale: 0
 --- !u!1 &1624764164
 GameObject:
   m_ObjectHideFlags: 0
@@ -12077,7 +12327,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2101891933}
   - component: {fileID: 2101891932}
-  - component: {fileID: 2101891931}
+  - component: {fileID: 2101891934}
   m_Layer: 0
   m_Name: Follow Camera
   m_TagString: Untagged
@@ -12085,37 +12335,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 1
---- !u!114 &2101891931
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2101891930}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 886251e9a18ece04ea8e61686c173e1b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachinePositionComposer
-  CameraDistance: 14
-  DeadZoneDepth: 0
-  Composition:
-    ScreenPosition: {x: 0, y: 0}
-    DeadZone:
-      Enabled: 0
-      Size: {x: 0.2, y: 0.2}
-    HardLimits:
-      Enabled: 0
-      Size: {x: 0.8, y: 0.8}
-      Offset: {x: 0, y: 0}
-  CenterOnActivate: 1
-  TargetOffset: {x: 0, y: 0, z: 0}
-  Damping: {x: 0.4, y: 0.3, z: 0}
-  Lookahead:
-    Enabled: 0
-    Time: 0
-    Smoothing: 0
-    IgnoreY: 0
 --- !u!114 &2101891932
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12174,6 +12393,25 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2101891934
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2101891930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ccb38cd3106432e4ab25c717f31d8072, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: ProjectSplit.CameraRig::ProjectSplit.CameraRig.SideCameraBody
+  subject: {fileID: 624653614}
+  profile: {fileID: 11400000, guid: edf2fe856159de64aad5c999d08af08c, type: 2}
+  zones:
+  - {fileID: 896054042}
+  - {fileID: 1601828099}
+  - {fileID: 551327943}
+  - {fileID: 1074357850}
 --- !u!1 &2104584087
 GameObject:
   m_ObjectHideFlags: 0
@@ -12472,3 +12710,4 @@ SceneRoots:
   - {fileID: 463730215}
   - {fileID: 624653602}
   - {fileID: 2101891933}
+  - {fileID: 600385105}
