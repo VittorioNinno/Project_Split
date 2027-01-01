@@ -32,8 +32,8 @@ namespace ProjectSplit.Character
         [Tooltip("Seconds a full jump takes to reach its highest point. It sets the gravity.")]
         [Min(0.05f)] public float timeToJumpApex = 0.4f;
 
-        [Tooltip("Gravity multiplier applied while rising after the jump button was released past the minimum height. Higher values make short taps shorter.")]
-        [Min(1f)] public float releaseGravityMultiplier = 6f;
+        [Tooltip("Share of the upward speed kept when the jump button is released while rising. The cut happens once; it never takes the jump below the minimum height. Lower values make short taps shorter.")]
+        [Range(0f, 1f)] public float jumpCutMultiplier = 0.4f;
 
         [Tooltip("Seconds after leaving the ground during which a jump is still allowed.")]
         [Min(0f)] public float coyoteTime = 0.1f;
@@ -42,7 +42,7 @@ namespace ProjectSplit.Character
         [Min(0f)] public float jumpBufferTime = 0.12f;
 
         [Header("Fall")]
-        [Tooltip("Gravity multiplier applied while falling. Higher values make the fall snappier.")]
+        [Tooltip("Gravity multiplier applied while falling, the same for short and long jumps. Higher values make the fall snappier.")]
         [Min(1f)] public float fallGravityMultiplier = 1.8f;
 
         [Tooltip("Highest downward speed, in units per second.")]

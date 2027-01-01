@@ -109,7 +109,7 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
-        public IEnumerator SwitchAfterEarlyReleaseUsesTheGravityActingNow()
+        public IEnumerator SwitchAfterTheJumpCutKeepsTheHeightLeftToClimb()
         {
             Floor();
             CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
@@ -122,23 +122,19 @@ namespace ProjectSplit.Character.Tests
                 yield return new WaitForFixedUpdate();
             }
 
-            // Past the minimum height the jump is cut short and gravity is heavier while still rising.
+            // The release cuts the speed once; after that the rise has the normal gravity.
             Button(false);
             yield return Steps(2);
             Assert.Greater(motor.Velocity.y, 0f);
 
-            MovementParams oldMovement = perfectionist.movementParams;
-            MovementParams newMovement = protector.movementParams;
-            float oldGravity = oldMovement.Gravity * oldMovement.releaseGravityMultiplier;
-            float newGravity = newMovement.Gravity * newMovement.releaseGravityMultiplier;
             float speedBefore = motor.Velocity.y;
-            float heightLeftBefore = speedBefore * speedBefore / (2f * oldGravity);
+            float heightLeftBefore = speedBefore * speedBefore / (2f * perfectionist.movementParams.Gravity);
 
             Assert.IsTrue(personalityBody.TrySwitchTo(protector));
 
             float speedAfter = motor.Velocity.y;
-            Assert.AreEqual(speedBefore * Mathf.Sqrt(newGravity / oldGravity), speedAfter, 1e-4f);
-            Assert.AreEqual(heightLeftBefore, speedAfter * speedAfter / (2f * newGravity), 1e-3f);
+            Assert.AreEqual(speedBefore * Mathf.Sqrt(protector.movementParams.Gravity / perfectionist.movementParams.Gravity), speedAfter, 1e-4f);
+            Assert.AreEqual(heightLeftBefore, speedAfter * speedAfter / (2f * protector.movementParams.Gravity), 1e-3f);
         }
 
         [UnityTest]

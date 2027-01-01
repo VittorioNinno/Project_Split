@@ -274,6 +274,27 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
+        public IEnumerator WallJumpCanBeCutShortByReleasingTheButton()
+        {
+            yield return StartAtTheLeftWall();
+
+            float feetBefore = FeetHeight();
+            yield return PressJump();
+            Button(false);
+
+            float peak = FeetHeight();
+            for (int step = 0; step < 60; step++)
+            {
+                yield return new WaitForFixedUpdate();
+                peak = Mathf.Max(peak, FeetHeight());
+            }
+
+            float height = peak - feetBefore;
+            Assert.Less(height, wallJump.jumpHeight - 0.5f);
+            Assert.GreaterOrEqual(height, child.movementParams.minJumpHeight - 0.15f);
+        }
+
+        [UnityTest]
         public IEnumerator WallJumpOnTheRightWallPushesLeft()
         {
             Floor();

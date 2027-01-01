@@ -219,7 +219,7 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
-        public IEnumerator QuickTapReachesTheMinimumHeight([Values(1, 2)] int heldFrames)
+        public IEnumerator QuickTapReachesTheMinimumHeight([Values(1)] int heldFrames)
         {
             Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
             CreatePlayer(new Vector3(0f, 1.05f, 0f));
@@ -244,7 +244,33 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
-        public IEnumerator ATapOfOneTenthOfASecondReachesAtMostSixtyPercentOfAFullJump()
+        public IEnumerator ReleasingCutsTheUpwardSpeedOnceAndGravityStaysTheSame()
+        {
+            Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
+            CreatePlayer(new Vector3(0f, 1.05f, 0f));
+            yield return Settle();
+
+            Button(true);
+            yield return Steps(12);
+            float beforeRelease = motor.Velocity.y;
+            Assert.Greater(beforeRelease, 3f);
+
+            Button(false);
+            yield return Steps(1);
+            float cut = motor.Velocity.y;
+            Assert.AreEqual(beforeRelease * parameters.jumpCutMultiplier, cut + parameters.Gravity * PhysicsStep, 0.25f, "The speed must be cut once.");
+
+            float previous = cut;
+            for (int step = 0; step < 3; step++)
+            {
+                yield return Steps(1);
+                Assert.AreEqual(-parameters.Gravity * PhysicsStep, motor.Velocity.y - previous, 1e-3f, "After the cut the normal rising gravity acts.");
+                previous = motor.Velocity.y;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheShortestTapStillDrawsAFullArc([Values(1, 2, 3)] int heldFrames)
         {
             Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
             CreatePlayer(new Vector3(0f, 1.05f, 0f));
@@ -253,17 +279,110 @@ namespace ProjectSplit.Character.Tests
             float start = body.position.y;
             float apex = start;
             Button(true);
-            yield return Steps(5);
-            Button(false);
+            for (int i = 0; i < heldFrames; i++)
+            {
+                yield return null;
+            }
 
+            Button(false);
             for (int i = 0; i < 70; i++)
             {
                 yield return new WaitForFixedUpdate();
                 apex = Mathf.Max(apex, body.position.y);
             }
 
-            Assert.LessOrEqual(apex - start, 0.6f * parameters.jumpHeight);
             Assert.GreaterOrEqual(apex - start, parameters.minJumpHeight - 0.03f);
+            Assert.Less(apex - start, parameters.jumpHeight);
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingLongerAlwaysGivesAHigherJumpWithoutSteps([Values(50f, 60f, 30f, 15f)] float framesPerSecond)
+        {
+            Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
+            CreatePlayer(new Vector3(0f, 1.05f, 0f));
+            yield return Settle();
+            SetFramesPerSecond(framesPerSecond);
+
+            // At 50 frames per second every frame is one physics step and the height never goes down by more than a step.
+            // At other rates the frames and the physics steps do not line up, so the height can move by a step of the rise
+            // between neighbouring holds: holds two frames apart are compared, with a tolerance of one step.
+            bool aligned = Mathf.Approximately(framesPerSecond, 50f);
+            float tolerance = aligned ? 0.04f : parameters.JumpVelocity * PhysicsStep * 1.2f;
+            int lag = aligned ? 1 : 2;
+            var heights = new System.Collections.Generic.List<float> { parameters.minJumpHeight };
+            float jitter = parameters.JumpVelocity * PhysicsStep * 1.5f;
+            float biggestStep = 0.84f * parameters.JumpVelocity * (PhysicsStep + 1f / framesPerSecond) + jitter;
+            for (int heldFrames = 1; heldFrames <= Mathf.CeilToInt(framesPerSecond * 0.6f); heldFrames++)
+            {
+                motor.Teleport(new Vector3(0f, 1.05f, 0f));
+                Button(false);
+                yield return StepsUntil(() => motor.IsGrounded, 100);
+                yield return Steps(3);
+
+                float start = body.position.y;
+                float apex = start;
+                Button(true);
+                for (int frame = 0; frame < heldFrames; frame++)
+                {
+                    yield return null;
+                    apex = Mathf.Max(apex, body.position.y);
+                }
+
+                Button(false);
+                for (int i = 0; i < 80; i++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    apex = Mathf.Max(apex, body.position.y);
+                }
+
+                float height = apex - start;
+                int count = heights.Count;
+                Assert.GreaterOrEqual(height, heights[Mathf.Max(count - lag, 0)] - tolerance, "Held " + heldFrames + " frames: the jump got lower.");
+                Assert.LessOrEqual(height - heights[count - 1], biggestStep, "Held " + heldFrames + " frames: the height jumped.");
+                heights.Add(height);
+            }
+
+            Assert.AreEqual(parameters.jumpHeight, heights[heights.Count - 1], 0.1f, "A long hold must give the full jump.");
+        }
+
+        [UnityTest]
+        public IEnumerator FallingGravityIsTheSameForShortAndLongJumps()
+        {
+            Box(new Vector3(0f, -1f, 0f), new Vector3(60f, 2f, 8f));
+            CreatePlayer(new Vector3(0f, 1.05f, 0f));
+            yield return Settle();
+
+            float shortFall = 0f;
+            float longFall = 0f;
+            foreach (bool tap in new[] { true, false })
+            {
+                motor.Teleport(new Vector3(0f, 1.05f, 0f));
+                Button(false);
+                yield return StepsUntil(() => motor.IsGrounded, 100);
+                yield return Steps(3);
+
+                Button(true);
+                if (tap)
+                {
+                    yield return null;
+                    yield return null;
+                }
+                else
+                {
+                    yield return Steps(19);
+                }
+
+                Button(false);
+                yield return StepsUntil(() => motor.Velocity.y < -1f, 100);
+
+                float before = motor.Velocity.y;
+                yield return Steps(1);
+                float fall = before - motor.Velocity.y;
+                if (tap) shortFall = fall; else longFall = fall;
+            }
+
+            Assert.AreEqual(parameters.Gravity * parameters.fallGravityMultiplier * PhysicsStep, shortFall, 1e-3f);
+            Assert.AreEqual(shortFall, longFall, 1e-4f);
         }
 
         [UnityTest]
@@ -762,6 +881,19 @@ namespace ProjectSplit.Character.Tests
             else
             {
                 Assert.LessOrEqual(highestSpeed, 0f);
+            }
+        }
+
+        private static IEnumerator StepsUntil(System.Func<bool> condition, int maxFrames)
+        {
+            for (int frame = 0; frame < maxFrames; frame++)
+            {
+                yield return new WaitForFixedUpdate();
+
+                if (condition())
+                {
+                    yield break;
+                }
             }
         }
     }

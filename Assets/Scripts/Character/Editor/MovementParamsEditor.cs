@@ -26,7 +26,7 @@ namespace ProjectSplit.Character.Editor
             AddSection(root, "Jump",
                 nameof(MovementParams.jumpHeight),
                 nameof(MovementParams.minJumpHeight),
-                nameof(MovementParams.releaseGravityMultiplier),
+                nameof(MovementParams.jumpCutMultiplier),
                 nameof(MovementParams.timeToJumpApex),
                 nameof(MovementParams.coyoteTime),
                 nameof(MovementParams.jumpBufferTime));

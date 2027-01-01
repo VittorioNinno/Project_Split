@@ -112,7 +112,7 @@ namespace ProjectSplit.Character.Editor
 
         private static void ConfigurePerfectionist(MovementParams movement)
         {
-            movement.releaseGravityMultiplier = 8f;
+            movement.fallGravityMultiplier = 1.4f;
         }
 
         private static void ConfigureChild(MovementParams movement)
@@ -122,7 +122,7 @@ namespace ProjectSplit.Character.Editor
             movement.groundDeceleration = 100f;
             movement.airAcceleration = 55f;
             movement.airDeceleration = 30f;
-            movement.releaseGravityMultiplier = 10f;
+            movement.fallGravityMultiplier = 1.4f;
             movement.jumpHeight = 3.2f;
             movement.minJumpHeight = 0.9f;
             movement.timeToJumpApex = 0.38f;
@@ -138,8 +138,7 @@ namespace ProjectSplit.Character.Editor
             movement.jumpHeight = 1.8f;
             movement.minJumpHeight = 0.6f;
             movement.timeToJumpApex = 0.25f;
-            movement.fallGravityMultiplier = 2f;
-            movement.releaseGravityMultiplier = 10f;
+            movement.fallGravityMultiplier = 1.6f;
             movement.maxFallSpeed = 30f;
         }
 

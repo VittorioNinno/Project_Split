@@ -11,6 +11,7 @@ namespace ProjectSplit.Character
         private float jumpStartHeight;
         private bool jumpPending;
         private bool canJump;
+        private bool jumpCutApplied;
 
         // Clears the timers, for example after a teleport.
         public void Reset()
@@ -19,6 +20,7 @@ namespace ProjectSplit.Character
             jumpBufferTimer = 0f;
             jumpPending = false;
             canJump = false;
+            jumpCutApplied = false;
         }
 
         // True while a jump press is still remembered and was not used.
@@ -32,11 +34,12 @@ namespace ProjectSplit.Character
             coyoteTimer = 0f;
             jumpPending = false;
             canJump = false;
+            jumpCutApplied = false;
         }
 
         // Estimates the seconds left before the character lands, with the gravity that acts now.
         // The distance is measured from the capsule to the ground below.
-        public float TimeToLand(MovementParams parameters, float speed, bool jumpHeld, float currentHeight, float distanceToGround)
+        public float TimeToLand(MovementParams parameters, float speed, float distanceToGround)
         {
             float fallGravity = parameters.Gravity * parameters.fallGravityMultiplier;
             float fallDistance = distanceToGround;
@@ -45,7 +48,7 @@ namespace ProjectSplit.Character
 
             if (speed > 0f)
             {
-                float riseGravity = GetGravity(parameters, speed, jumpHeld, currentHeight);
+                float riseGravity = parameters.Gravity;
                 time = speed / riseGravity;
                 fallDistance += speed * speed / (2f * riseGravity);
                 fallSpeed = 0f;
@@ -105,26 +108,14 @@ namespace ProjectSplit.Character
             coyoteTimer = 0f;
             jumpPending = false;
             canJump = false;
+            jumpCutApplied = false;
             return true;
         }
 
-        // Returns the gravity that acts on the character at this moment.
-        // It is heavier when falling, and heavier still when rising after the jump button was released past the minimum height.
-        public float GetGravity(MovementParams parameters, float speed, bool jumpHeld, float currentHeight)
+        // Returns the gravity that acts on the character: heavier when falling, the same for every jump.
+        public float GetGravity(MovementParams parameters, float speed)
         {
-            float gravity = parameters.Gravity;
-
-            if (speed < 0f)
-            {
-                return gravity * parameters.fallGravityMultiplier;
-            }
-
-            if (speed > 0f && !jumpHeld && parameters.minJumpHeight - (currentHeight - jumpStartHeight) <= 0f)
-            {
-                return gravity * parameters.releaseGravityMultiplier;
-            }
-
-            return gravity;
+            return speed < 0f ? parameters.Gravity * parameters.fallGravityMultiplier : parameters.Gravity;
         }
 
         // Applies gravity to the vertical speed and returns the new speed and the distance to travel.
@@ -138,22 +129,28 @@ namespace ProjectSplit.Character
                 speed = 0f;
             }
 
-            if (speed > 0f && !jumpHeld)
+            if (speed > 0f && !jumpHeld && !jumpCutApplied)
             {
-                // Released early: the jump still reaches the minimum height, then loses speed faster.
-                float remaining = parameters.minJumpHeight - (currentHeight - jumpStartHeight);
-                if (remaining > 0f)
-                {
-                    speed = Mathf.Min(speed, Mathf.Sqrt(2f * parameters.Gravity * remaining));
-                }
+                speed = CutJump(parameters, speed, currentHeight);
             }
 
-            float gravity = GetGravity(parameters, speed, jumpHeld, currentHeight);
+            float gravity = GetGravity(parameters, speed);
 
             float previousSpeed = speed;
             speed = Mathf.Max(speed - gravity * deltaTime, -limit);
 
             return new VerticalStep(speed, (previousSpeed + speed) * 0.5f * deltaTime);
+        }
+
+        // Reduces the upward speed once, when the button is released. The reduced speed still reaches
+        // the minimum jump height, so even the shortest tap draws a full arc.
+        private float CutJump(MovementParams parameters, float speed, float currentHeight)
+        {
+            jumpCutApplied = true;
+
+            float remaining = parameters.minJumpHeight - (currentHeight - jumpStartHeight);
+            float required = remaining > 0f ? Mathf.Sqrt(2f * parameters.Gravity * remaining) : 0f;
+            return Mathf.Min(speed, Mathf.Max(speed * parameters.jumpCutMultiplier, required));
         }
     }
 }

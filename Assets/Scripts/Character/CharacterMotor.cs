@@ -52,10 +52,7 @@ namespace ProjectSplit.Character
         {
             if (!grounded && velocity.y > 0f)
             {
-                float height = body.position.y;
-                float oldGravity = jump.GetGravity(parameters, velocity.y, input.JumpHeld, height);
-                float newGravity = jump.GetGravity(newParameters, velocity.y, input.JumpHeld, height);
-                velocity.y *= Mathf.Sqrt(newGravity / oldGravity);
+                velocity.y *= Mathf.Sqrt(newParameters.Gravity / parameters.Gravity);
             }
 
             parameters = newParameters;
@@ -271,7 +268,7 @@ namespace ProjectSplit.Character
             float riseDistance = velocity.y > 0f ? velocity.y * velocity.y / (2f * parameters.Gravity) : 0f;
             float maxDistance = parameters.maxFallSpeed * parameters.jumpBufferTime + riseDistance + 0.5f;
             float distance = mover.GetDistanceToGround(position, maxDistance, parameters.skinWidth);
-            float timeToLand = jump.TimeToLand(parameters, velocity.y, input.JumpHeld, position.y, distance);
+            float timeToLand = jump.TimeToLand(parameters, velocity.y, distance);
 
             return timeToLand <= parameters.jumpBufferTime;
         }

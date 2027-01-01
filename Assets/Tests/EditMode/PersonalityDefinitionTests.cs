@@ -72,13 +72,26 @@ namespace ProjectSplit.Character.Editor.Tests
 
         [TestCase("Perfectionist")]
         [TestCase("Child")]
-        public void ATapOfOneTenthOfASecondStaysUnderSixtyPercentOfAFullJump(string personalityName)
+        [TestCase("Protector")]
+        public void HoldingLongerNeverGivesALowerJumpAndTheHeightHasNoSteps(string personalityName)
         {
             MovementParams movement = Load(personalityName).movementParams;
+            float step = Time.fixedDeltaTime;
+            float previous = JumpTrajectory.Simulate(movement, 0f, 0f, step).Height;
+            float biggestStep = 0.84f * movement.JumpVelocity * step + 0.05f;
 
-            JumpPrediction tap = JumpTrajectory.Simulate(movement, 0.1f, 0f, Time.fixedDeltaTime);
+            Assert.AreEqual(movement.minJumpHeight, previous, 0.03f, "The shortest tap must reach the minimum height.");
 
-            Assert.LessOrEqual(tap.Height, 0.6f * movement.jumpHeight);
+            for (float hold = step; hold <= 1.2f; hold += step)
+            {
+                float height = JumpTrajectory.Simulate(movement, hold, 0f, step).Height;
+
+                Assert.GreaterOrEqual(height, previous - 1e-3f, "Held " + hold + " s: the jump got lower.");
+                Assert.LessOrEqual(height - previous, biggestStep, "Held " + hold + " s: the height jumped.");
+                previous = height;
+            }
+
+            Assert.AreEqual(movement.jumpHeight, previous, 0.05f);
         }
 
         [Test]
