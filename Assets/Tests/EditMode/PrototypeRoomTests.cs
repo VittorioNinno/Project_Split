@@ -199,6 +199,85 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         // The capsule stands on the floor in the middle of the tunnel.
+        [Test]
+        public void TheMovingPlatformZoneComesAfterTheLastPlatformAndDoesNotBlockTheRest()
+        {
+            float lastPlatformEnd = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.max.x;
+
+            foreach (string zoneName in new[] { "Horizontal Platform", "Vertical Platform", "Moving Zone Island", "Moving Zone Ledge" })
+            {
+                Bounds bounds = GameObject.Find(zoneName).GetComponent<Collider>().bounds;
+                Assert.GreaterOrEqual(bounds.min.x, lastPlatformEnd, zoneName + " must not reach the rest of the room.");
+            }
+
+            Assert.GreaterOrEqual(GameObject.Find("Wall Right").GetComponent<Collider>().bounds.min.x, GameObject.Find("Moving Zone Ledge").GetComponent<Collider>().bounds.max.x);
+        }
+
+        [Test]
+        public void TheHorizontalPlatformLinksTheEndPlatformToTheIsland()
+        {
+            var platform = GameObject.Find("Horizontal Platform").GetComponent<MovingPlatform>();
+            Bounds start = platform.GetComponent<Collider>().bounds;
+            float endEdge = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.max.x;
+            Bounds island = GameObject.Find("Moving Zone Island").GetComponent<Collider>().bounds;
+
+            Assert.LessOrEqual(start.min.x - endEdge, 1f, "At its start the platform must be next to the end platform.");
+            Assert.LessOrEqual(island.min.x - (start.max.x + platform.Points[0].x), 1f, "At its end the platform must be next to the island.");
+            Assert.AreEqual(0f, platform.Points[0].y, 1e-4f);
+            Assert.AreEqual(island.max.y, start.max.y, 1e-3f, "The platform must be at the height of the ground.");
+        }
+
+        [Test]
+        public void TheVerticalPlatformLinksTheIslandToTheLedge()
+        {
+            var platform = GameObject.Find("Vertical Platform").GetComponent<MovingPlatform>();
+            Bounds start = platform.GetComponent<Collider>().bounds;
+            Bounds island = GameObject.Find("Moving Zone Island").GetComponent<Collider>().bounds;
+            Bounds ledge = GameObject.Find("Moving Zone Ledge").GetComponent<Collider>().bounds;
+
+            Assert.LessOrEqual(start.min.x - island.max.x, 1f, "The platform must be next to the island.");
+            Assert.LessOrEqual(ledge.min.x - start.max.x, 1f, "The platform must be next to the ledge.");
+            Assert.AreEqual(island.max.y, start.max.y, 1e-3f, "At the bottom the platform is at the height of the island.");
+            Assert.AreEqual(ledge.max.y, start.max.y + platform.Points[0].y, 1e-3f, "At the top the platform is at the height of the ledge.");
+            Assert.AreEqual(0f, platform.Points[0].x, 1e-4f);
+        }
+
+        [Test]
+        public void TheMovingZoneHasRespawnPointsBeforeAndAfterTheFirstPlatform()
+        {
+            float horizontalStart = GameObject.Find("Horizontal Platform").GetComponent<Collider>().bounds.min.x;
+            float islandStart = GameObject.Find("Moving Zone Island").GetComponent<Collider>().bounds.min.x;
+            float endStart = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.min.x;
+
+            foreach (string pointName in new[] { "Respawn Point 3", "Respawn Point 4" })
+            {
+                GameObject point = GameObject.Find(pointName);
+                Assert.IsNotNull(point.GetComponent<RespawnPoint>());
+                Assert.IsTrue(point.GetComponent<Collider>().isTrigger);
+            }
+
+            Assert.Greater(GameObject.Find("Respawn Point 3").transform.position.x, endStart);
+            Assert.Less(GameObject.Find("Respawn Point 3").transform.position.x, horizontalStart);
+            Assert.Greater(GameObject.Find("Respawn Point 4").transform.position.x, islandStart);
+        }
+
+        [Test]
+        public void TheMovingPlatformsAreSetUpToMove()
+        {
+            foreach (string platformName in new[] { "Horizontal Platform", "Vertical Platform" })
+            {
+                GameObject platformObject = GameObject.Find(platformName);
+                var platform = platformObject.GetComponent<MovingPlatform>();
+                Assert.Greater(platform.Points.Count, 0);
+                Assert.Greater(platform.Speed, 0f);
+
+                var body = platformObject.GetComponent<Rigidbody>();
+                Assert.IsTrue(body.isKinematic);
+                Assert.AreEqual(RigidbodyInterpolation.Interpolate, body.interpolation);
+                Assert.IsInstanceOf<BoxCollider>(platformObject.GetComponent<Collider>());
+            }
+        }
+
         private static bool IsBlocked(PersonalityDefinition personality)
         {
             var center = new Vector3(TunnelCenterX, personality.capsuleHeight * 0.5f, 0f);

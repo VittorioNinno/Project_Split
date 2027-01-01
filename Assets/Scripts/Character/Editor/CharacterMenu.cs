@@ -107,6 +107,27 @@ namespace ProjectSplit.Character.Editor
             Selection.activeGameObject = barrier;
         }
 
+        [MenuItem("GameObject/Project Split/Moving Platform", false, 12)]
+        private static void CreateMovingPlatform(MenuCommand command)
+        {
+            GameObject platformObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Undo.RegisterCreatedObjectUndo(platformObject, "Create Moving Platform");
+            platformObject.name = GameObjectUtility.GetUniqueNameForSibling(null, "Moving Platform");
+
+            StageUtility.PlaceGameObjectInCurrentStage(platformObject);
+            GameObjectUtility.SetParentAndAlign(platformObject, command.context as GameObject);
+            platformObject.transform.position = GetSpawnPosition();
+            platformObject.transform.localScale = new Vector3(4f, 0.5f, 8f);
+
+            var platform = Undo.AddComponent<MovingPlatform>(platformObject);
+            var body = platformObject.GetComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+
+            Selection.activeGameObject = platformObject;
+        }
+
         // The barrier listens to the respawn of the characters found in the scene.
         private static void AssignRespawns(BreakableBarrier barrier)
         {

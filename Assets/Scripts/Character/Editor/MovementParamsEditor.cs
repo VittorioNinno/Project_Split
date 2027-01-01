@@ -41,6 +41,11 @@ namespace ProjectSplit.Character.Editor
                 nameof(MovementParams.groundCheckDistance),
                 nameof(MovementParams.groundSnapDistance));
 
+            AddSection(root, "Moving platforms",
+                nameof(MovementParams.platformSpeedDecelerationOnGround),
+                nameof(MovementParams.platformSpeedDecelerationInAir),
+                nameof(MovementParams.squeezeNudgeDistance));
+
             warningList = new VisualElement();
             root.Add(warningList);
 

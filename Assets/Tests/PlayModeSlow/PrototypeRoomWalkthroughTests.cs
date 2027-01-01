@@ -29,9 +29,12 @@ namespace ProjectSplit.Character.Tests
             yield return BreakTheBarrier();
             yield return CrossTheFirstGap();
             yield return CrossTheSecondGap();
-
             Assert.Greater(body.position.x, 140.5f, "The character must stand on the end platform.");
+
+            yield return RideTheMovingPlatforms();
+
             Assert.IsTrue(motor.IsGrounded);
+            Assert.AreEqual(6f, FeetHeight(), 0.3f, "The character must stand on the high ledge.");
         }
 
         [UnityTest, Timeout(600000)]
@@ -45,8 +48,10 @@ namespace ProjectSplit.Character.Tests
             yield return BreakTheBarrier();
             yield return CrossTheFirstGap();
             yield return CrossTheSecondGap();
-
             Assert.Greater(body.position.x, 140.5f);
+
+            yield return RideTheMovingPlatforms();
+            Assert.IsTrue(motor.IsGrounded);
         }
 
         [UnityTest, Timeout(600000)]
@@ -217,6 +222,52 @@ namespace ProjectSplit.Character.Tests
             float edge = GameObject.Find("Dash Middle Platform").GetComponent<Collider>().bounds.max.x;
             float farEdge = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.min.x;
             yield return CrossWith(edge, farEdge, new GroundPlan(1, 2, 1, 11, 23, 34, 1, 41));
+        }
+
+        // Rides the horizontal platform to the island and the vertical platform up to the ledge.
+        private IEnumerator RideTheMovingPlatforms()
+        {
+            Assert.IsTrue(personalityBody.TrySwitchTo(child));
+            var horizontal = GameObject.Find("Horizontal Platform").GetComponent<MovingPlatform>();
+            var vertical = GameObject.Find("Vertical Platform").GetComponent<MovingPlatform>();
+            Collider horizontalBox = horizontal.GetComponent<Collider>();
+            Collider verticalBox = vertical.GetComponent<Collider>();
+            float endEdge = GameObject.Find("Dash End Platform").GetComponent<Collider>().bounds.max.x;
+            Bounds island = GameObject.Find("Moving Zone Island").GetComponent<Collider>().bounds;
+            Bounds ledge = GameObject.Find("Moving Zone Ledge").GetComponent<Collider>().bounds;
+
+            // Onto the horizontal platform while it waits near the end platform.
+            yield return PositionAt(endEdge - 1f);
+            yield return StepsUntil(() => horizontalBox.bounds.min.x < endEdge + 1.2f, 1500);
+            Stick(1f);
+            yield return StepsUntil(() => motor.Platform == horizontal, 120);
+            Stick(0f);
+            Assert.AreSame(horizontal, motor.Platform, "The character must board the horizontal platform.");
+
+            // It is carried to the island and steps off when the platform is next to it.
+            yield return StepsUntil(() => horizontalBox.bounds.max.x > island.min.x - 1f, 1500);
+            Assert.AreSame(horizontal, motor.Platform, "The character must stay on the platform during the ride.");
+            Stick(1f);
+            yield return StepsUntil(() => motor.Platform == null && motor.IsGrounded && body.position.x > island.min.x + 1f, 200);
+            Stick(0f);
+            Assert.IsNull(motor.Platform);
+            Assert.Greater(body.position.x, island.min.x, "The character must stand on the island.");
+
+            // Onto the vertical platform while it waits at the bottom.
+            yield return PositionAt(island.max.x - 1f);
+            yield return StepsUntil(() => verticalBox.bounds.max.y < 0.05f, 1500);
+            Stick(1f);
+            yield return StepsUntil(() => motor.Platform == vertical, 120);
+            Stick(0f);
+            Assert.AreSame(vertical, motor.Platform, "The character must board the vertical platform.");
+
+            // It rises with the platform and steps onto the ledge at the top.
+            yield return StepsUntil(() => verticalBox.bounds.max.y > ledge.max.y - 0.05f, 1500);
+            Assert.AreSame(vertical, motor.Platform, "The character must stay on the platform during the ride.");
+            Stick(1f);
+            yield return StepsUntil(() => motor.Platform == null && motor.IsGrounded && body.position.x > ledge.min.x + 1f, 200);
+            Stick(0f);
+            Assert.Greater(body.position.x, ledge.min.x, "The character must stand on the ledge.");
         }
 
         // Walking, input and plans

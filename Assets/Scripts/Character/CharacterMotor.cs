@@ -26,10 +26,15 @@ namespace ProjectSplit.Character
         [SerializeField] private LayerMask collisionMask = ~0;
 
         private readonly JumpController jump = new JumpController();
+        private readonly SpeedFade platformSpeedFade = new SpeedFade();
 
         private Rigidbody body;
         private CapsuleCaster caster;
         private CollisionMover mover;
+        private PlatformRider rider;
+        private Collider groundCollider;
+        private MovingPlatform wallPlatform;
+        private float departureUp;
         private float lockedZ;
         private Vector2 velocity;
         private bool grounded;
@@ -37,6 +42,12 @@ namespace ProjectSplit.Character
 
         public Vector2 Velocity => velocity;
         public bool IsGrounded => grounded;
+
+        // The moving platform under the feet, or null. While it is set, the horizontal speed is relative to the platform.
+        public MovingPlatform Platform => rider != null ? rider.Current : null;
+
+        // Raised when a platform presses the character against something and the character cannot be freed.
+        public event Action Squeezed;
 
         // Layers the character collides with.
         public LayerMask CollisionMask => collisionMask;
@@ -66,6 +77,10 @@ namespace ProjectSplit.Character
             grounded = false;
             jump.Reset();
             abilities?.Dash.Cancel();
+            platformSpeedFade.Cancel();
+            rider?.Clear();
+            departureUp = 0f;
+            wallPlatform = null;
             body.position = position;
             transform.position = position;
         }
@@ -101,6 +116,7 @@ namespace ProjectSplit.Character
 
             caster = new CapsuleCaster(body, GetComponent<CapsuleCollider>());
             mover = new CollisionMover(caster);
+            rider = new PlatformRider(caster, GetComponent<CapsuleCollider>());
             lockedZ = transform.position.z;
         }
 
@@ -114,13 +130,15 @@ namespace ProjectSplit.Character
 
             jump.UpdateTimers(parameters, grounded, input.ConsumeJumpPressed(), deltaTime);
             UpdateAbilities(position, deltaTime);
-            bool fadingAtStart = abilities != null && abilities.Dash.IsDecaying;
+            bool fadingAtStart = IsFading;
             UpdateHorizontalSpeed(deltaTime);
 
             bool jumped = jump.TryStartJump(parameters, position.y, out float jumpSpeed);
             if (jumped)
             {
-                velocity.y = jumpSpeed;
+                velocity.y = jumpSpeed + (grounded ? rider.UpwardSpeed : departureUp);
+                TakePlatformSpeedForJump();
+                departureUp = 0f;
                 grounded = false;
                 abilities?.Dash.End();
             }
@@ -131,7 +149,7 @@ namespace ProjectSplit.Character
 
             if (fadingAtStart)
             {
-                ApplyDashFade(deltaTime);
+                ApplyFade(deltaTime);
             }
 
             VerticalStep step = CalculateVerticalStep(position, deltaTime);
@@ -150,6 +168,13 @@ namespace ProjectSplit.Character
             }
 
             UpdateGround(ref position, jumped);
+            UpdatePlatformContact(ref position);
+
+            if (!rider.Resolve(ref position, parameters))
+            {
+                Squeezed?.Invoke();
+                return;
+            }
 
             if (abilities != null)
             {
@@ -163,37 +188,43 @@ namespace ProjectSplit.Character
         // In every other case the player runs.
         private void UpdateHorizontalSpeed(float deltaTime)
         {
-            if (abilities == null)
+            if (abilities != null && abilities.IsDashing)
             {
-                velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
-                return;
-            }
-
-            if (abilities.IsDashing)
-            {
+                platformSpeedFade.Cancel();
                 velocity.x = abilities.Dash.Direction * abilities.Dash.Speed;
                 return;
             }
 
-            // While the extra speed fades, the fade is applied after the jumps of the step, see ApplyDashFade.
-            if (!abilities.Dash.IsDecaying && !abilities.IsControlLocked)
+            // While the extra speed fades, the fade is applied after the jumps of the step, see ApplyFade.
+            if (!IsFading && !IsControlLocked)
             {
                 velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
             }
         }
 
-        // Fades the extra speed of a dash. A jump of the same step is counted first, so it keeps all the speed
-        // and the fade uses the rate of the air. A wall jump has already ended the fade and set its own push.
-        private void ApplyDashFade(float deltaTime)
+        private bool IsControlLocked => abilities != null && abilities.IsControlLocked;
+
+        // True while extra speed from a dash or from a moving platform is being lost.
+        private bool IsFading => platformSpeedFade.IsActive || (abilities != null && abilities.Dash.IsDecaying);
+
+        // Fades the extra speed of a dash or of a platform. A jump of the same step is counted first, so it keeps
+        // all the speed and the fade uses the rate of the air. A wall jump has already ended the fade and set its own push.
+        private void ApplyFade(float deltaTime)
         {
-            if (!abilities.Dash.IsDecaying)
+            if (abilities != null && abilities.Dash.IsDecaying)
+            {
+                velocity.x = abilities.Dash.ApplyDecay(velocity.x, parameters.maxRunSpeed, input.Move, grounded, deltaTime);
+            }
+            else if (platformSpeedFade.IsActive)
+            {
+                velocity.x = platformSpeedFade.Apply(velocity.x, parameters.maxRunSpeed, input.Move, grounded, deltaTime);
+            }
+            else
             {
                 return;
             }
 
-            velocity.x = abilities.Dash.ApplyDecay(velocity.x, parameters.maxRunSpeed, input.Move, grounded, deltaTime);
-
-            if (!abilities.Dash.IsDecaying && !abilities.IsControlLocked)
+            if (!IsFading && !IsControlLocked)
             {
                 velocity.x = RunController.CalculateSpeed(parameters, velocity.x, input.Move, grounded, deltaTime);
             }
@@ -224,7 +255,15 @@ namespace ProjectSplit.Character
             if (wallJump != null && !grounded)
             {
                 float distance = parameters.skinWidth + wallJump.checkDistance;
-                wallSide = mover.FindWallSide(position, distance, wallJump.maxWallAngle, Math.Sign(input.Move));
+                wallSide = mover.FindWallSide(position, distance, wallJump.maxWallAngle, Math.Sign(input.Move), out Collider wall);
+                if (wallSide != 0)
+                {
+                    wallPlatform = rider.FindPlatform(wall);
+                }
+            }
+            else if (grounded)
+            {
+                wallPlatform = null;
             }
 
             abilities.BeginStep(grounded, wallSide, deltaTime);
@@ -243,6 +282,8 @@ namespace ProjectSplit.Character
             if (abilities.TryWallJump(parameters, out Vector2 wallJumpVelocity))
             {
                 velocity = wallJumpVelocity;
+                InheritFromWallPlatform();
+                platformSpeedFade.Cancel();
                 jump.BeginAirJump(position.y);
                 return true;
             }
@@ -277,18 +318,91 @@ namespace ProjectSplit.Character
         {
             bool wasGrounded = grounded;
             grounded = false;
+            groundCollider = null;
 
             if (jumped || velocity.y > 0f)
             {
                 return;
             }
 
-            if (mover.TryFindGround(ref position, wasGrounded, parameters, out Vector2 normal))
+            if (mover.TryFindGround(ref position, wasGrounded, parameters, out Vector2 normal, out groundCollider))
             {
                 grounded = true;
                 groundNormal = normal;
                 velocity.y = 0f;
             }
+        }
+
+        // While the character stands on a platform its horizontal speed is relative to the platform.
+        // When the platform under the feet changes, the speed is changed to the new frame, so the character
+        // keeps its real speed: landing removes the platform speed and leaving gives it back.
+        // The character then moves with the platform it stands on, or with the one it just left.
+        private void UpdatePlatformContact(ref Vector3 position)
+        {
+            MovingPlatform previous = rider.Current;
+            rider.SetPlatform(grounded ? rider.FindPlatform(groundCollider) : null);
+            MovingPlatform next = rider.Current;
+
+            if (grounded)
+            {
+                departureUp = 0f;
+            }
+
+            if (previous != next)
+            {
+                velocity.x += (previous != null ? previous.Velocity.x : 0f) - (next != null ? next.Velocity.x : 0f);
+
+                if (next == null)
+                {
+                    LeavePlatform(previous);
+                }
+            }
+
+            rider.Carry(ref position, next != null ? next : previous, parameters.skinWidth);
+        }
+
+        // A jump from a platform takes the speed of the platform before the character moves in that step.
+        private void TakePlatformSpeedForJump()
+        {
+            MovingPlatform platform = grounded ? rider.Current : null;
+            if (platform == null)
+            {
+                return;
+            }
+
+            velocity.x += platform.Velocity.x;
+            rider.Clear();
+            StartPlatformSpeedFade();
+        }
+
+        // Walking off a platform gives the character its speed. Only the upward speed is kept.
+        private void LeavePlatform(MovingPlatform platform)
+        {
+            departureUp = Mathf.Max(platform.Velocity.y, 0f);
+            velocity.y += departureUp;
+            StartPlatformSpeedFade();
+        }
+
+        // The speed taken from a platform fades like the speed of a dash, unless a dash is already doing it.
+        private void StartPlatformSpeedFade()
+        {
+            bool dashInvolved = abilities != null && (abilities.IsDashing || abilities.Dash.IsDecaying);
+
+            if (Mathf.Abs(velocity.x) > 0f && !dashInvolved)
+            {
+                platformSpeedFade.Begin(parameters.platformSpeedDecelerationOnGround, parameters.platformSpeedDecelerationInAir);
+            }
+        }
+
+        private void InheritFromWallPlatform()
+        {
+            if (wallPlatform == null)
+            {
+                return;
+            }
+
+            velocity.x += wallPlatform.Velocity.x;
+            velocity.y += Mathf.Max(wallPlatform.Velocity.y, 0f);
         }
     }
 }

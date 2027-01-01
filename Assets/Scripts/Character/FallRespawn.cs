@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace ProjectSplit.Character
 {
-    // Sends the character back to its starting position after falling below a height.
+    // Sends the character back to its starting position after falling below a height or being squeezed by a platform.
     [DisallowMultipleComponent]
     [RequireComponent(typeof(CharacterMotor))]
     [AddComponentMenu("Project Split/Character/Fall Respawn")]
@@ -30,13 +30,28 @@ namespace ProjectSplit.Character
             startPosition = transform.position;
         }
 
+        private void OnEnable()
+        {
+            motor.Squeezed += Respawn;
+        }
+
+        private void OnDisable()
+        {
+            motor.Squeezed -= Respawn;
+        }
+
         private void FixedUpdate()
         {
             if (motor.isActiveAndEnabled && transform.position.y < minHeight)
             {
-                motor.Teleport(startPosition);
-                Respawned?.Invoke();
+                Respawn();
             }
+        }
+
+        private void Respawn()
+        {
+            motor.Teleport(startPosition);
+            Respawned?.Invoke();
         }
     }
 }

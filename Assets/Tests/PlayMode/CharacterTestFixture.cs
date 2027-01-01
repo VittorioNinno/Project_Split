@@ -184,6 +184,25 @@ namespace ProjectSplit.Character.Tests
             return box;
         }
 
+        // Builds a moving platform. The fields are set before the object is activated, so the path is read in its Awake.
+        protected MovingPlatform BuildPlatform(Vector3 center, Vector3 size, Vector2[] points, float speed, float pause = 0f, MovingPlatform.PathMode mode = MovingPlatform.PathMode.PingPong)
+        {
+            var platformObject = new GameObject("TestPlatform");
+            platformObject.SetActive(false);
+            platformObject.transform.position = center;
+            platformObject.AddComponent<BoxCollider>().size = size;
+
+            var platform = platformObject.AddComponent<MovingPlatform>();
+            SetField(platform, "points", points);
+            SetField(platform, "speed", speed);
+            SetField(platform, "pauseAtPoints", pause);
+            SetField(platform, "mode", mode);
+
+            platformObject.SetActive(true);
+            created.Add(platformObject);
+            return platform;
+        }
+
         // Builds a ramp from the floor at startX and a flat plateau after it. Returns the ramp height.
         protected float SlopeWithPlateau(float startX, float run, float angle)
         {

@@ -100,10 +100,11 @@ namespace ProjectSplit.Character
         }
 
         // Looks for walkable ground below and snaps the position to it.
-        public bool TryFindGround(ref Vector3 position, bool wasGrounded, MovementParams parameters, out Vector2 normal)
+        public bool TryFindGround(ref Vector3 position, bool wasGrounded, MovementParams parameters, out Vector2 normal, out Collider ground)
         {
             float probe = parameters.skinWidth + (wasGrounded ? parameters.groundSnapDistance : parameters.groundCheckDistance);
             normal = Vector2.up;
+            ground = null;
 
             if (!caster.Cast(position, Vector2.down, probe, out RaycastHit hit))
             {
@@ -117,6 +118,7 @@ namespace ProjectSplit.Character
             }
 
             position.y -= Mathf.Max(hit.distance - parameters.skinWidth, 0f);
+            ground = hit.collider;
             return true;
         }
 
@@ -131,27 +133,32 @@ namespace ProjectSplit.Character
             return Mathf.Max(hit.distance - skinWidth, 0f);
         }
 
-        // Looks for a wall beside the capsule. Returns -1 for the left, +1 for the right, 0 for none.
+        // Looks for a wall beside the capsule. Returns -1 for the left, +1 for the right, 0 for none, and the wall found.
         // Only nearly vertical surfaces count. When both sides have a wall, the preferred side wins.
-        public int FindWallSide(Vector3 position, float distance, float maxWallAngle, int preferredSide)
+        public int FindWallSide(Vector3 position, float distance, float maxWallAngle, int preferredSide, out Collider wall)
         {
-            bool left = IsWall(position, Vector2.left, distance, maxWallAngle);
-            bool right = IsWall(position, Vector2.right, distance, maxWallAngle);
+            bool left = IsWall(position, Vector2.left, distance, maxWallAngle, out Collider leftWall);
+            bool right = IsWall(position, Vector2.right, distance, maxWallAngle, out Collider rightWall);
 
             if (left && right)
             {
+                wall = preferredSide < 0 ? leftWall : rightWall;
                 return preferredSide < 0 ? -1 : 1;
             }
 
+            wall = left ? leftWall : (right ? rightWall : null);
             return left ? -1 : (right ? 1 : 0);
         }
 
-        private bool IsWall(Vector3 position, Vector2 direction, float distance, float maxWallAngle)
+        private bool IsWall(Vector3 position, Vector2 direction, float distance, float maxWallAngle, out Collider wall)
         {
+            wall = null;
             if (!caster.Cast(position, direction, distance, out RaycastHit hit))
             {
                 return false;
             }
+
+            wall = hit.collider;
 
             return Mathf.Abs(hit.normal.y) <= Mathf.Sin(maxWallAngle * Mathf.Deg2Rad);
         }

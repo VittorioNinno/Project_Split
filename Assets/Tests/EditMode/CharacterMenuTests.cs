@@ -2,6 +2,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace ProjectSplit.Character.Editor.Tests
 {
@@ -98,6 +99,38 @@ namespace ProjectSplit.Character.Editor.Tests
 
             Assert.IsNull(GameObject.Find("Character"));
             Assert.IsNull(GameObject.Find("Visual"));
+        }
+
+        [Test]
+        public void CreatesAMovingPlatformWithAPathAndABoxCollider()
+        {
+            Assert.IsTrue(EditorApplication.ExecuteMenuItem("GameObject/Project Split/Moving Platform"));
+
+            GameObject platformObject = Selection.activeGameObject;
+            var platform = platformObject.GetComponent<MovingPlatform>();
+            Assert.IsNotNull(platform);
+            Assert.IsNotNull(platformObject.GetComponent<BoxCollider>());
+            Assert.Greater(platform.Points.Count, 0);
+
+            var body = platformObject.GetComponent<Rigidbody>();
+            Assert.IsTrue(body.isKinematic);
+            Assert.AreEqual(RigidbodyInterpolation.Interpolate, body.interpolation);
+            Assert.AreEqual(0f, platformObject.transform.position.z, 1e-4f);
+        }
+
+        [Test]
+        public void TheMovingPlatformInspectorWarnsAboutAMissingCollider()
+        {
+            var platformObject = new GameObject("Platform", typeof(MovingPlatform));
+            UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(platformObject.GetComponent<MovingPlatform>());
+
+            var warnings = editor.CreateInspectorGUI().Query<HelpBox>().ToList();
+
+            Assert.AreEqual(1, warnings.Count);
+            StringAssert.Contains("no collider", warnings[0].text);
+
+            Object.DestroyImmediate(editor);
+            Object.DestroyImmediate(platformObject);
         }
 
         private static Object GetReference(Object target, string fieldName)

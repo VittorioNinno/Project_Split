@@ -11,7 +11,7 @@ namespace ProjectSplit.Character
         private float jumpStartHeight;
         private bool jumpPending;
         private bool canJump;
-        private bool jumpCutApplied;
+        private bool jumpCutPending;
 
         // Clears the timers, for example after a teleport.
         public void Reset()
@@ -20,7 +20,7 @@ namespace ProjectSplit.Character
             jumpBufferTimer = 0f;
             jumpPending = false;
             canJump = false;
-            jumpCutApplied = false;
+            jumpCutPending = false;
         }
 
         // True while a jump press is still remembered and was not used.
@@ -34,7 +34,7 @@ namespace ProjectSplit.Character
             coyoteTimer = 0f;
             jumpPending = false;
             canJump = false;
-            jumpCutApplied = false;
+            jumpCutPending = true;
         }
 
         // Estimates the seconds left before the character lands, with the gravity that acts now.
@@ -108,7 +108,7 @@ namespace ProjectSplit.Character
             coyoteTimer = 0f;
             jumpPending = false;
             canJump = false;
-            jumpCutApplied = false;
+            jumpCutPending = true;
             return true;
         }
 
@@ -124,12 +124,18 @@ namespace ProjectSplit.Character
         {
             float limit = Mathf.Min(parameters.maxFallSpeed, fallSpeedLimit);
             float speed = Mathf.Max(currentSpeed, -limit);
+            if (grounded)
+            {
+                jumpCutPending = false;
+            }
+
             if (grounded && speed <= 0f)
             {
                 speed = 0f;
             }
 
-            if (speed > 0f && !jumpHeld && !jumpCutApplied)
+            // Only the speed of a jump is cut: upward speed from anywhere else, such as a platform, is left alone.
+            if (speed > 0f && !jumpHeld && jumpCutPending)
             {
                 speed = CutJump(parameters, speed, currentHeight);
             }
@@ -146,7 +152,7 @@ namespace ProjectSplit.Character
         // the minimum jump height, so even the shortest tap draws a full arc.
         private float CutJump(MovementParams parameters, float speed, float currentHeight)
         {
-            jumpCutApplied = true;
+            jumpCutPending = false;
 
             float remaining = parameters.minJumpHeight - (currentHeight - jumpStartHeight);
             float required = remaining > 0f ? Mathf.Sqrt(2f * parameters.Gravity * remaining) : 0f;

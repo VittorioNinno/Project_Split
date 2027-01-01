@@ -15,7 +15,7 @@ namespace ProjectSplit.Character
         private float speed;
         private float cooldownTimer;
         private bool spentInAir;
-        private bool decaying;
+        private readonly SpeedFade fade = new SpeedFade();
         private float decelerationOnGround;
         private float decelerationInAir;
         private int facing = 1;
@@ -24,7 +24,7 @@ namespace ProjectSplit.Character
         public int Direction => direction;
         public float Speed => speed;
         public bool IsSpent => spentInAir;
-        public bool IsDecaying => decaying;
+        public bool IsDecaying => fade.IsActive;
         public float CooldownLeft => cooldownTimer;
 
         // Remembers the last horizontal direction the player pressed, used when no direction is held.
@@ -62,7 +62,7 @@ namespace ProjectSplit.Character
             }
 
             active = true;
-            decaying = false;
+            fade.Cancel();
             timer = ability.duration;
             speed = ability.speed;
             cooldownTimer = ability.cooldown;
@@ -87,41 +87,21 @@ namespace ProjectSplit.Character
             }
 
             active = false;
-            decaying = true;
+            fade.Begin(decelerationOnGround, decelerationInAir);
         }
 
         // Ends the dash and the loss of speed at once, for example when a wall stops it or a wall jump takes over.
         public void Cancel()
         {
             active = false;
-            decaying = false;
+            fade.Cancel();
         }
 
         // Lowers the extra horizontal speed toward the normal top speed. The loss stops when the player
         // presses the opposite direction or the speed is back to normal. Returns the new speed.
         public float ApplyDecay(float horizontalSpeed, float topSpeed, float moveInput, bool grounded, float deltaTime)
         {
-            if (!decaying)
-            {
-                return horizontalSpeed;
-            }
-
-            bool pressingOpposite = Mathf.Abs(moveInput) > 0.01f && Mathf.Sign(moveInput) != Mathf.Sign(horizontalSpeed);
-            if (pressingOpposite || Mathf.Abs(horizontalSpeed) <= topSpeed)
-            {
-                decaying = false;
-                return horizontalSpeed;
-            }
-
-            float rate = grounded ? decelerationOnGround : decelerationInAir;
-            float result = Mathf.MoveTowards(horizontalSpeed, Mathf.Sign(horizontalSpeed) * topSpeed, rate * deltaTime);
-
-            if (Mathf.Abs(result) <= topSpeed + TimerMargin)
-            {
-                decaying = false;
-            }
-
-            return result;
+            return fade.Apply(horizontalSpeed, topSpeed, moveInput, grounded, deltaTime);
         }
 
         // Makes the dash of the next flight available again.

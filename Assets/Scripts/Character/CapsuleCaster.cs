@@ -66,8 +66,39 @@ namespace ProjectSplit.Character
             return false;
         }
 
-        // Casts the capsule and returns the nearest hit that is not this character.
-        public bool Cast(Vector3 position, Vector2 direction, float distance, out RaycastHit nearest)
+        // Returns true when the character capsule at a position touches nothing at all.
+        public bool IsFree(Vector3 position)
+        {
+            GetCapsulePoints(capsule, position, out Vector3 bottom, out Vector3 top, out float radius);
+            return FindOverlaps(bottom, top, radius, overlapBuffer) == 0;
+        }
+
+        // Fills the buffer with the colliders the character capsule at a position overlaps. Returns how many.
+        // The capsule can be made wider to find what is about to touch it.
+        public int FindOverlaps(Vector3 position, Collider[] results, float extraRadius = 0f)
+        {
+            GetCapsulePoints(capsule, position, out Vector3 bottom, out Vector3 top, out float radius);
+            return FindOverlaps(bottom, top, radius + extraRadius, results);
+        }
+
+        private int FindOverlaps(Vector3 bottom, Vector3 top, float radius, Collider[] results)
+        {
+            int count = Physics.OverlapCapsuleNonAlloc(bottom, top, radius, results, CollisionMask, QueryTriggerInteraction.Ignore);
+
+            int kept = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (results[i].attachedRigidbody != body)
+                {
+                    results[kept++] = results[i];
+                }
+            }
+
+            return kept;
+        }
+
+        // Casts the capsule and returns the nearest hit that is not this character or the ignored body.
+        public bool Cast(Vector3 position, Vector2 direction, float distance, out RaycastHit nearest, Rigidbody ignoredBody = null)
         {
             GetCapsulePoints(capsule, position, out Vector3 bottom, out Vector3 top, out float radius);
 
@@ -88,7 +119,8 @@ namespace ProjectSplit.Character
             for (int i = 0; i < count; i++)
             {
                 RaycastHit candidate = hitBuffer[i];
-                if (candidate.collider.attachedRigidbody == body)
+                Rigidbody candidateBody = candidate.collider.attachedRigidbody;
+                if (candidateBody == body || (ignoredBody != null && candidateBody == ignoredBody))
                 {
                     continue;
                 }
@@ -105,12 +137,12 @@ namespace ProjectSplit.Character
         }
 
         // Moves the position along the move vector until the first hit, leaving a skin gap.
-        public bool CastMove(ref Vector3 position, Vector2 move, float skinWidth, out RaycastHit hit)
+        public bool CastMove(ref Vector3 position, Vector2 move, float skinWidth, out RaycastHit hit, Rigidbody ignoredBody = null)
         {
             float length = move.magnitude;
             Vector2 direction = move / length;
 
-            if (!Cast(position, direction, length + skinWidth, out hit))
+            if (!Cast(position, direction, length + skinWidth, out hit, ignoredBody))
             {
                 position += (Vector3)move;
                 return false;
