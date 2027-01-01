@@ -3,6 +3,8 @@
     "rootNamespace": "ProjectSplit.Character.Editor",
     "references": [
         "ProjectSplit.Character",
+        "ProjectSplit.CameraRig",
+        "Unity.Cinemachine",
         "Unity.InputSystem"
     ],
     "includePlatforms": [

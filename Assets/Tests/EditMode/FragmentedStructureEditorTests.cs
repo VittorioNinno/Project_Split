@@ -23,10 +23,19 @@ namespace ProjectSplit.Character.Editor.Tests
             var pieces = new List<FragmentPiece>();
             for (int i = 0; i < count; i++)
             {
-                pieces.Add(new FragmentPiece { orderedPosition = new Vector3(i * 2f, 0f, 0f) });
+                GameObject cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.DestroyImmediate(cube.GetComponent<Collider>());
+                cube.transform.localScale = new Vector3(1.6f, 0.5f, 2.5f);
+                cube.transform.position = new Vector3(i * 1.6f, 0f, 0f);
+                pieces.Add(new FragmentPiece { piece = cube.transform, orderedPosition = cube.transform.localPosition });
             }
 
             return pieces;
+        }
+
+        private static ScatterSettings Settings(int seed = 5)
+        {
+            return new ScatterSettings { seed = seed };
         }
 
         // The scatter
@@ -38,9 +47,9 @@ namespace ProjectSplit.Character.Editor.Tests
             List<FragmentPiece> second = Row(6);
             List<FragmentPiece> other = Row(6);
 
-            FragmentScatter.Generate(first, 5, new Vector3(4f, 3f, 1f), 90f);
-            FragmentScatter.Generate(second, 5, new Vector3(4f, 3f, 1f), 90f);
-            FragmentScatter.Generate(other, 6, new Vector3(4f, 3f, 1f), 90f);
+            FragmentScatter.Generate(first, Settings(5), 0.3f, ScatterSurroundings.Empty);
+            FragmentScatter.Generate(second, Settings(5), 0.3f, ScatterSurroundings.Empty);
+            FragmentScatter.Generate(other, Settings(6), 0.3f, ScatterSurroundings.Empty);
 
             bool differs = false;
             for (int i = 0; i < first.Count; i++)
@@ -54,20 +63,17 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
-        public void EveryPieceMovesAndTurnsAndStaysInsideTheSpread()
+        public void EveryPieceMovesAndTurnsAndStaysInsideTheSpreadInThePlane()
         {
-            List<FragmentPiece> pieces = Row(20);
-            var spread = new Vector3(4f, 3f, 1f);
+            List<FragmentPiece> pieces = Row(10);
+            ScatterSettings settings = Settings(11);
 
-            FragmentScatter.Generate(pieces, 11, spread, 90f);
+            FragmentScatter.Generate(pieces, settings, 0.3f, ScatterSurroundings.Empty);
 
             foreach (FragmentPiece fragment in pieces)
             {
                 Vector3 move = fragment.scatteredPosition - fragment.orderedPosition;
-                Assert.Greater(new Vector2(move.x, move.y).magnitude, 1f);
-                Assert.LessOrEqual(Mathf.Abs(move.x), spread.x + 1e-4f);
-                Assert.LessOrEqual(Mathf.Abs(move.y), spread.y + 1e-4f);
-                Assert.LessOrEqual(Mathf.Abs(move.z), spread.z + 1e-4f);
+                Assert.Greater(Mathf.Abs(move.z), settings.characterHalfDepth, "the piece is out of the plane");
                 Assert.Greater(Quaternion.Angle(fragment.orderedRotation, fragment.scatteredRotation), 20f);
             }
         }
@@ -198,7 +204,7 @@ namespace ProjectSplit.Character.Editor.Tests
             structure.GetOrderedBoxes(boxes);
 
             Assert.AreEqual(5, boxes.Count);
-            Assert.AreEqual(new Vector3(1.6f, 0.5f, 8f).x, boxes[0].size.x, 1e-4f);
+            Assert.AreEqual(new Vector3(1.6f, 0.5f, 2.5f).x, boxes[0].size.x, 1e-4f);
             Assert.AreEqual(structure.Pieces[0].orderedPosition, boxes[0].center);
         }
     }

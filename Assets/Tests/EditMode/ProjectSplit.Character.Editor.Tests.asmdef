@@ -4,6 +4,8 @@
     "references": [
         "ProjectSplit.Character",
         "ProjectSplit.Character.Editor",
+        "ProjectSplit.CameraRig",
+        "Unity.Cinemachine",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"
     ],

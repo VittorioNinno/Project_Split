@@ -9,7 +9,7 @@ namespace ProjectSplit.Character.Tests
     // Play mode tests for the fragmented structure: the chaos, the reassembly, the solid time, the warning and the push out.
     public class FragmentedStructureTests : PersonalityTestFixture
     {
-        private static readonly Vector3 PieceSize = new Vector3(1.6f, 0.5f, 8f);
+        private static readonly Vector3 PieceSize = new Vector3(1.6f, 0.5f, 2.5f);
 
         private StabilizeAbility stabilize;
 
@@ -288,6 +288,111 @@ namespace ProjectSplit.Character.Tests
 
         // Helpers
 
+        // The depth
+
+        [UnityTest]
+        public IEnumerator InTheChaosEveryPieceStaysBehindOrInFrontOfThePlayPlaneWhileItFloats()
+        {
+            FragmentedStructure structure = BuildStructure(new Vector3(0f, 5f, 0f), 8);
+            float halfDepth = structure.Scatter.characterHalfDepth;
+
+            for (int frame = 0; frame < 120; frame++)
+            {
+                yield return null;
+
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    Bounds box = fragment.piece.GetComponent<Renderer>().bounds;
+                    Assert.IsTrue(box.max.z <= -halfDepth || box.min.z >= halfDepth, fragment.piece.name + " crossed the play plane at frame " + frame);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheReassemblyAlignsInThePlaneBeforeSlidingAndTheScatterSlidesOutFirst()
+        {
+            FragmentedStructure structure = BuildStructure(new Vector3(0f, 5f, 0f), 6, 1.2f);
+            structure.Stability.destabilizeDuration = 1.2f;
+            yield return null;
+            FragmentPiece fragment = structure.Pieces[0];
+            int aligning = 0;
+            int sliding = 0;
+
+            structure.Stabilize(2.5f);
+            while (structure.State == StabilityState.Settling)
+            {
+                yield return null;
+                CheckMovementOrder(structure, fragment, ref aligning, ref sliding);
+            }
+
+            Assert.Greater(aligning, 3, "the reassembly has a part spent aligning");
+            Assert.Greater(sliding, 3, "the reassembly has a part spent sliding");
+
+            yield return StepsUntilTrue(() => structure.State == StabilityState.Destabilizing, 400);
+            aligning = 0;
+            sliding = 0;
+            while (structure.State == StabilityState.Destabilizing)
+            {
+                yield return null;
+                CheckMovementOrder(structure, fragment, ref aligning, ref sliding);
+            }
+
+            Assert.Greater(aligning, 3, "the scatter has a part spent spreading");
+            Assert.Greater(sliding, 3, "the scatter has a part spent moving out along Z");
+        }
+
+        // While the structure is less scattered than the slide share, the piece is aligned and only moves along Z.
+        // Above it, the piece is out of the plane, at its scattered depth apart from the floating.
+        private static void CheckMovementOrder(FragmentedStructure structure, FragmentPiece fragment, ref int aligning, ref int sliding)
+        {
+            float slide = structure.Scatter.slideShare;
+            float instability = structure.Instability;
+            Vector3 position = fragment.piece.localPosition;
+
+            if (instability > slide + 0.1f)
+            {
+                aligning++;
+                Assert.AreEqual(fragment.scatteredPosition.z, position.z, structure.Floating + 0.02f, "it stays out of the plane while the plane movement goes on");
+            }
+            else if (instability < slide - 0.1f)
+            {
+                sliding++;
+                Assert.AreEqual(0f, ((Vector2)position - (Vector2)fragment.orderedPosition).magnitude, 0.03f, "it is aligned while it slides along Z");
+                Assert.AreEqual(0f, Quaternion.Angle(fragment.piece.localRotation, fragment.orderedRotation), 2f);
+            }
+        }
+
+        // The colors
+
+        [UnityTest]
+        public IEnumerator TheFragmentsStayColdInTheChaosWhenWholeAndInTheWarningAndNeverOrange()
+        {
+            FragmentedStructure structure = BuildStructure(new Vector3(0f, 5f, 0f), 4);
+            structure.Stability.destabilizeDuration = 0.5f;
+            yield return null;
+            AssertCold(PieceColor(structure), "in the chaos");
+
+            structure.Stabilize(2.5f);
+            yield return StepsUntilTrue(() => structure.IsSolid, 200);
+            yield return null;
+            AssertCold(PieceColor(structure), "when whole");
+
+            yield return StepsUntilTrue(() => structure.IsWarning, 200);
+            for (int frame = 0; frame < 40 && structure.IsWarning; frame++)
+            {
+                yield return null;
+                AssertCold(PieceColor(structure), "in the warning");
+            }
+        }
+
+        private static void AssertCold(Color color, string moment)
+        {
+            Color.RGBToHSV(color, out float hue, out float saturation, out _);
+            Assert.GreaterOrEqual(hue, 0.45f, "the color is not cold " + moment);
+            Assert.LessOrEqual(hue, 0.7f, "the color is not cold " + moment);
+            Assert.Greater(saturation, 0.05f, moment);
+        }
+
         private FragmentedStructure BuildStructure(Vector3 center, int pieceCount, float settleDuration = 0.4f)
         {
             var root = new GameObject("TestFragmentedStructure");
@@ -307,7 +412,8 @@ namespace ProjectSplit.Character.Tests
                 pieces.Add(new FragmentPiece { piece = cube.transform, orderedPosition = cube.transform.localPosition });
             }
 
-            FragmentScatter.Generate(pieces, 7, new Vector3(4f, 3f, 1f), 90f);
+            structure.Scatter.seed = 7;
+            FragmentScatter.Generate(pieces, structure.Scatter, structure.Floating, ScatterSurroundings.Empty);
             SetField(structure, "pieces", pieces);
             structure.Stability.settleDuration = settleDuration;
 

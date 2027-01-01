@@ -479,6 +479,222 @@ namespace ProjectSplit.Character.Editor.Tests
         }
 
         [Test]
+        public void TheBridgeAndTheStairFloatBehindAndInFrontOfThePlayPlaneNeverOnIt()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+                int behind = 0;
+
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    Assert.IsFalse(FragmentScatter.TouchesPlayPlane(fragment, structure.Scatter, structure.Floating), structureName + " " + fragment.piece.name);
+                    behind += fragment.scatteredPosition.z < 0f ? 1 : 0;
+                }
+
+                Assert.GreaterOrEqual(behind, Mathf.RoundToInt(structure.Pieces.Count * structure.Scatter.behindShare), structureName + ": at least the wanted share is behind");
+                Assert.AreEqual(0, FragmentedStructureTools.GetWarnings(structure).Count, structureName);
+            }
+        }
+
+        [Test]
+        public void GeneratingTheScatterAgainForTheBridgeAndTheStairChangesNothing()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+                var before = new System.Collections.Generic.List<(Vector3, Quaternion)>();
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    before.Add((fragment.scatteredPosition, fragment.scatteredRotation));
+                }
+
+                FragmentedStructureTools.GenerateScatter(structure);
+
+                for (int i = 0; i < before.Count; i++)
+                {
+                    Assert.AreEqual(before[i].Item1, structure.Pieces[i].scatteredPosition, structureName + " piece " + i);
+                    Assert.AreEqual(before[i].Item2, structure.Pieces[i].scatteredRotation, structureName + " piece " + i);
+                }
+            }
+        }
+
+        [Test]
+        public void TheBridgeAndTheStairUseColdColorsThatAreNotOrange()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var look = (StabilityLook)new UnityEditor.SerializedObject(GameObject.Find(structureName).GetComponent<FragmentedStructure>()).FindProperty("look").boxedValue;
+
+                foreach (Color color in new[] { look.unstableColor, look.stableColor, look.warningColor })
+                {
+                    Color.RGBToHSV(color, out float hue, out _, out _);
+                    Assert.That(hue, Is.InRange(0.45f, 0.7f), structureName);
+                }
+            }
+        }
+
+        [Test]
+        public void ThePiecesOfTheBridgeAndTheStairAreTwoAndAHalfDeepAndCenteredOnThePlayPlane()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    fragment.TryGetOrderedBox(out Vector3 center, out Quaternion rotation, out Vector3 size);
+                    Assert.AreEqual(2.5f, size.z, 1e-3f, structureName + " " + fragment.piece.name);
+                    Assert.AreEqual(0f, structure.transform.TransformPoint(center).z, 1e-3f, structureName + " " + fragment.piece.name);
+                }
+            }
+        }
+
+        [Test]
+        public void ThePiecesOfTheBridgeAndTheStairStayWithinSevenBehindAndThreeInFront()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+                Assert.AreEqual(7f, structure.Scatter.maxDepthBehind);
+                Assert.AreEqual(3f, structure.Scatter.maxDepthFront);
+
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    Assert.GreaterOrEqual(fragment.scatteredPosition.z, -7f - 1e-3f, structureName + " " + fragment.piece.name);
+                    Assert.LessOrEqual(fragment.scatteredPosition.z, 3f + 1e-3f, structureName + " " + fragment.piece.name);
+                }
+            }
+        }
+
+        [Test]
+        public void ThePiecesInFrontOfTheBridgeAndTheStairAreFiveUnitsAwayFromTheNearestCamera()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+                float camera = FragmentedStructureTools.FindCameraDistance(structure, structure.Pieces);
+                Assert.Less(camera, float.PositiveInfinity, "the room has camera zones");
+
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    fragment.TryGetLocalBox(out Vector3 localCenter, out Vector3 size);
+                    Bounds box = FragmentScatter.BoundsAt(fragment.scatteredPosition, fragment.scatteredRotation, localCenter, size);
+                    if (fragment.scatteredPosition.z > 0f)
+                    {
+                        Assert.LessOrEqual(box.max.z + structure.Floating, camera - 5f + 1e-3f, structureName + " " + fragment.piece.name);
+                    }
+                }
+            }
+        }
+
+        [Test]
+        public void TheCameraDistanceAroundAStructureComesFromTheZonesOfTheScene()
+        {
+            var zone = GameObject.Find("Camera Zone Gap 4").GetComponent<ProjectSplit.CameraRig.CameraZone>();
+            Rect inside = Rect.MinMaxRect(zone.Area.center.x - 1f, zone.Area.center.y - 1f, zone.Area.center.x + 1f, zone.Area.center.y + 1f);
+            Assert.AreEqual(zone.Settings.Distance, FragmentedStructureCamera.NearestDistance(inside));
+
+            var stairZone = GameObject.Find("Camera Zone Stair").GetComponent<ProjectSplit.CameraRig.CameraZone>();
+            Rect both = Rect.MinMaxRect(zone.Area.xMax - 1f, 0f, stairZone.Area.xMin + 1f, 1f);
+            float nearest = FragmentedStructureCamera.NearestDistance(both);
+            Assert.LessOrEqual(nearest, Mathf.Min(zone.Settings.Distance, stairZone.Settings.Distance));
+        }
+
+        [Test]
+        public void TheBridgeAndTheStairComeTogetherInSixTenthsOfASecond()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                Assert.AreEqual(0.6f, GameObject.Find(structureName).GetComponent<FragmentedStructure>().Stability.settleDuration, 1e-4f, structureName);
+            }
+        }
+
+        [Test]
+        public void TheStairIsMadeOfThinSlabsAtTheSameWalkingHeights()
+        {
+            var stair = GameObject.Find("Fragmented Stair").GetComponent<FragmentedStructure>();
+            Assert.AreEqual(8, stair.Pieces.Count);
+
+            for (int i = 0; i < stair.Pieces.Count; i++)
+            {
+                stair.Pieces[i].TryGetOrderedBox(out Vector3 center, out Quaternion rotation, out Vector3 size);
+                Assert.AreEqual(0.4f, size.y, 0.01f, "step " + (i + 1) + " is a thin slab");
+                Assert.AreEqual(2.2f, size.x, 0.01f);
+                Assert.AreEqual(2.5f, size.z, 0.01f);
+                Assert.AreEqual(1.25f * (i + 1), center.y + size.y * 0.5f, 0.01f, "the walking height of step " + (i + 1) + " is the same as with blocks");
+            }
+        }
+
+        [Test]
+        public void TheGrowthOfTheSpreadIsOneAndAHalfAndNoPieceIsFartherThanFiveUnitsInThePlane()
+        {
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+                Assert.AreEqual(1.5f, structure.Scatter.maxSpreadGrowth, 1e-4f, structureName);
+                Assert.LessOrEqual(structure.Scatter.maxPlaneDistance, 5f, structureName);
+
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    float distance = ((Vector2)fragment.scatteredPosition - (Vector2)fragment.orderedPosition).magnitude;
+                    Assert.LessOrEqual(distance, 5f + 1e-3f, structureName + " " + fragment.piece.name);
+                }
+            }
+        }
+
+        [Test]
+        public void TheStairTurnsItsPiecesByUpToFortyFiveDegrees()
+        {
+            Assert.AreEqual(45f, GameObject.Find("Fragmented Stair").GetComponent<FragmentedStructure>().Scatter.maxRotation, 1e-4f);
+        }
+
+        [Test]
+        public void EveryPieceOfTheBridgeAndTheStairIsInViewOfTheCameraOfItsZoneIn16By9()
+        {
+            var virtualCamera = Object.FindAnyObjectByType<Unity.Cinemachine.CinemachineCamera>();
+            var cameraObject = new GameObject("Test Camera", typeof(Camera));
+            var camera = cameraObject.GetComponent<Camera>();
+            camera.fieldOfView = virtualCamera.Lens.FieldOfView;
+            camera.aspect = 16f / 9f;
+
+            foreach (string structureName in new[] { "Fragmented Bridge", "Fragmented Stair" })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+                Bounds whole = OrderedBounds(structure)[0];
+                foreach (Bounds bounds in OrderedBounds(structure))
+                {
+                    whole.Encapsulate(bounds);
+                }
+
+                var zones = Object.FindObjectsByType<ProjectSplit.CameraRig.CameraZone>();
+                ProjectSplit.CameraRig.CameraZone zone = null;
+                foreach (ProjectSplit.CameraRig.CameraZone candidate in zones)
+                {
+                    if (candidate.Contains(whole.center) && (zone == null || candidate.Priority > zone.Priority))
+                    {
+                        zone = candidate;
+                    }
+                }
+
+                Assert.IsNotNull(zone, structureName + " is inside a camera zone");
+                cameraObject.transform.position = new Vector3(whole.center.x, whole.center.y, -zone.Settings.Distance);
+                Plane[] planes = GeometryUtility.CalculateFrustumPlanes(camera);
+
+                foreach (FragmentPiece fragment in structure.Pieces)
+                {
+                    fragment.piece.localPosition = fragment.scatteredPosition;
+                    fragment.piece.localRotation = fragment.scatteredRotation;
+                    Bounds box = fragment.piece.GetComponent<Renderer>().bounds;
+                    box.Expand(structure.Floating * 2f);
+                    Assert.IsTrue(GeometryUtility.TestPlanesAABB(planes, box), structureName + " " + fragment.piece.name + " is out of the view of " + zone.name);
+                }
+            }
+
+            Object.DestroyImmediate(cameraObject);
+        }
+
+        [Test]
         public void TheFarSideOfTheBridgeAndTheLedgeHaveRespawnPoints()
         {
             float farStart = GameObject.Find("Bridge Far Platform").GetComponent<Collider>().bounds.min.x;

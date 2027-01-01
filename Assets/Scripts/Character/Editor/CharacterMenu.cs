@@ -186,7 +186,7 @@ namespace ProjectSplit.Character.Editor
             GameObjectUtility.SetParentAndAlign(structureObject, command.context as GameObject);
             structureObject.transform.position = GetSpawnPosition();
 
-            var pieceSize = new Vector3(1.6f, 0.5f, 8f);
+            var pieceSize = new Vector3(1.6f, 0.5f, 2.5f);
             const int pieceCount = 5;
             for (int i = 0; i < pieceCount; i++)
             {

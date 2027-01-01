@@ -17,15 +17,7 @@ namespace ProjectSplit.Character
         [SerializeField] private List<FragmentPiece> pieces = new List<FragmentPiece>();
 
         [Header("Scatter")]
-        [Tooltip("Decides where the pieces go in the chaos. The same seed always gives the same scatter.")]
-        [SerializeField] private int scatterSeed = 1;
-
-        [Tooltip("How far a piece can go from its place along each axis, in units.")]
-        [SerializeField] private Vector3 scatterSpread = new Vector3(4f, 3f, 1f);
-
-        [Tooltip("The largest turn of a piece around each axis, in degrees.")]
-        [Range(0f, 180f)]
-        [SerializeField] private float scatterRotation = 90f;
+        [SerializeField] private ScatterSettings scatter = new ScatterSettings();
 
         [Tooltip("Set by the editor while the pieces are shown scattered. The scatter cannot be generated then.")]
         [SerializeField] private bool previewScattered;
@@ -51,7 +43,12 @@ namespace ProjectSplit.Character
         [SerializeField] private float silhouetteOpacity = 0.2f;
 
         [Header("Look")]
-        [SerializeField] private StabilityLook look = new StabilityLook();
+        [SerializeField] private StabilityLook look = new StabilityLook
+        {
+            unstableColor = new Color(0.25f, 0.5f, 0.95f),
+            stableColor = new Color(0.45f, 0.85f, 1f),
+            warningColor = new Color(0.9f, 1f, 1f),
+        };
 
         private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
         private static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -64,9 +61,11 @@ namespace ProjectSplit.Character
         private Collider reachArea;
 
         public IReadOnlyList<FragmentPiece> Pieces => pieces;
-        public int ScatterSeed => scatterSeed;
-        public Vector3 ScatterSpread => scatterSpread;
-        public float ScatterRotation => scatterRotation;
+        public ScatterSettings Scatter => scatter;
+
+        // How far a piece floats around its pose in the chaos, in units: the drift and the shake of the warning.
+        public float Floating => driftAmplitude + look.warningShake;
+
         public bool PreviewScattered => previewScattered;
         public Material SilhouetteMaterial => silhouetteMaterial;
         public StabilitySettings Stability => stability;
@@ -174,7 +173,7 @@ namespace ProjectSplit.Character
         {
             foreach (FragmentPiece fragment in pieces)
             {
-                fragment.Place(0f);
+                fragment.Place(0f, scatter.slideShare);
             }
         }
 
@@ -191,8 +190,9 @@ namespace ProjectSplit.Character
                     continue;
                 }
 
-                fragment.Evaluate(instability, out Vector3 position, out Quaternion rotation);
-                fragment.piece.localPosition = position + Drift(i) * instability + shake;
+                fragment.Evaluate(instability, scatter.slideShare, out Vector3 position, out Quaternion rotation);
+                FragmentPiece.GetProgress(instability, scatter.slideShare, out float planeProgress, out _);
+                fragment.piece.localPosition = position + Drift(i) * planeProgress + shake;
                 fragment.piece.localRotation = rotation;
             }
         }
