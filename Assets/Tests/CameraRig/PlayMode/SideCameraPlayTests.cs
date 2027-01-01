@@ -39,6 +39,20 @@ namespace ProjectSplit.CameraRig.Tests
             yield return WaitUntilGrounded();
         }
 
+        // The room is unloaded so that the next tests start in an empty scene.
+        [UnityTearDown]
+        public IEnumerator UnloadRoom()
+        {
+            Scene room = SceneManager.GetSceneByPath(ScenePath);
+            Scene empty = SceneManager.CreateScene("Empty");
+            SceneManager.SetActiveScene(empty);
+
+            if (room.isLoaded)
+            {
+                yield return SceneManager.UnloadSceneAsync(room);
+            }
+        }
+
         [UnityTest]
         public IEnumerator TheCameraFollowsTheCharacterFromTheFirstFrame()
         {

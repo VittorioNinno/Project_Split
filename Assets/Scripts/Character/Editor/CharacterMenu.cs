@@ -11,6 +11,7 @@ namespace ProjectSplit.Character.Editor
         private const string MenuPath = "GameObject/Project Split/Character";
         private const string ActionsAssetName = "PlayerControls";
         private const string WaveMaterialName = "StabilizeWave";
+        private const string SilhouetteMaterialName = "FragmentSilhouette";
 
         [MenuItem(MenuPath, false, 10)]
         private static void CreateCharacter(MenuCommand command)
@@ -174,6 +175,46 @@ namespace ProjectSplit.Character.Editor
             AssignReference(platform, "slopeReference", FindWalkableSlopeReference());
 
             Selection.activeGameObject = platformObject;
+        }
+
+        [MenuItem("GameObject/Project Split/Fragmented Structure", false, 14)]
+        private static void CreateFragmentedStructure(MenuCommand command)
+        {
+            var structureObject = new GameObject(GameObjectUtility.GetUniqueNameForSibling(null, "Fragmented Structure"));
+            Undo.RegisterCreatedObjectUndo(structureObject, "Create Fragmented Structure");
+            StageUtility.PlaceGameObjectInCurrentStage(structureObject);
+            GameObjectUtility.SetParentAndAlign(structureObject, command.context as GameObject);
+            structureObject.transform.position = GetSpawnPosition();
+
+            var pieceSize = new Vector3(1.6f, 0.5f, 8f);
+            const int pieceCount = 5;
+            for (int i = 0; i < pieceCount; i++)
+            {
+                GameObject piece = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                Object.DestroyImmediate(piece.GetComponent<Collider>());
+                piece.name = "Piece " + (i + 1);
+                Undo.RegisterCreatedObjectUndo(piece, "Create Fragmented Structure");
+                piece.transform.SetParent(structureObject.transform, false);
+                piece.transform.localScale = pieceSize;
+                piece.transform.localPosition = new Vector3((i - (pieceCount - 1) * 0.5f) * pieceSize.x, 0f, 0f);
+            }
+
+            var body = Undo.AddComponent<Rigidbody>(structureObject);
+            body.isKinematic = true;
+            body.useGravity = false;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+
+            var structure = Undo.AddComponent<FragmentedStructure>(structureObject);
+            AssignReference(structure, "silhouetteMaterial", FindMaterial(SilhouetteMaterialName));
+            FragmentedStructureTools.GenerateScatter(structure);
+
+            Selection.activeGameObject = structureObject;
+        }
+
+        private static Material FindMaterial(string materialName)
+        {
+            string[] guids = AssetDatabase.FindAssets(materialName + " t:Material");
+            return guids.Length > 0 ? AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guids[0])) : null;
         }
 
         // Any movement parameters asset gives the walkable slope, which the tilt of the platform must respect.

@@ -222,8 +222,8 @@ namespace ProjectSplit.Character.Tests
             SetField(platform, "tilt", tilt);
             SetField(platform, "seed", seed);
             SetField(platform, "slopeReference", parameters);
-            SetField(platform, "settleDuration", 0.5f);
-            SetField(platform, "destabilizeDuration", 1f);
+            platform.Stability.settleDuration = 0.5f;
+            platform.Stability.destabilizeDuration = 1f;
             SetField(platform, "visual", look.transform);
 
             platformObject.SetActive(true);

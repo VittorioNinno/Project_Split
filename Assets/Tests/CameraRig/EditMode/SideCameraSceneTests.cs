@@ -160,6 +160,7 @@ namespace ProjectSplit.CameraRig.Editor.Tests
             yield return ("Camera Zone Gap 1", MaxX("Floor C"), MinX("Dash Middle Platform"));
             yield return ("Camera Zone Gap 2", MaxX("Dash Middle Platform"), MinX("Dash End Platform"));
             yield return ("Camera Zone Gap 3", MaxX("Dash End Platform"), MinX("Moving Zone Island"));
+            yield return ("Camera Zone Gap 4", MaxX("Stabilize Exit"), MinX("Bridge Far Platform"));
         }
 
         private static float MaxX(string objectName)

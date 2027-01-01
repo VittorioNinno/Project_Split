@@ -268,6 +268,31 @@ namespace ProjectSplit.Character.Editor.Tests
             return GameObject.Find(objectName).GetComponent<MeshCollider>().bounds.max.y;
         }
 
+        private static float ColliderTop(string objectName)
+        {
+            return GameObject.Find(objectName).GetComponent<Collider>().bounds.max.y;
+        }
+
+        private static float ColliderLeft(string objectName)
+        {
+            return GameObject.Find(objectName).GetComponent<Collider>().bounds.min.x;
+        }
+
+        // The ordered boxes of a structure in world space, as a list of bounds (the pieces are not rotated once ordered).
+        private static System.Collections.Generic.List<Bounds> OrderedBounds(FragmentedStructure structure)
+        {
+            var boxes = new System.Collections.Generic.List<(Vector3 center, Quaternion rotation, Vector3 size)>();
+            structure.GetOrderedBoxes(boxes);
+
+            var bounds = new System.Collections.Generic.List<Bounds>();
+            foreach ((Vector3 center, Quaternion rotation, Vector3 size) in boxes)
+            {
+                bounds.Add(new Bounds(structure.transform.TransformPoint(center), size));
+            }
+
+            return bounds;
+        }
+
         private static PersonalityDefinition Load(string personalityName)
         {
             return AssetDatabase.LoadAssetAtPath<PersonalityDefinition>(PersonalityAssets.PersonalitiesFolder + "/" + personalityName + ".asset");
@@ -351,6 +376,123 @@ namespace ProjectSplit.Character.Editor.Tests
                 Assert.AreEqual(RigidbodyInterpolation.Interpolate, body.interpolation);
                 Assert.IsInstanceOf<BoxCollider>(platformObject.GetComponent<Collider>());
             }
+        }
+
+        // Longest distance crossed in the air by the best known sequences, measured with the current values (slow test BridgeAndStairReachTests).
+        private const float LongestJumpMeasured = 22.6f;
+
+        // Highest climb of a wall jump followed by a double jump, measured with the current values.
+        private const float HighestClimbMeasured = 7.9f;
+
+        [Test]
+        public void TheBridgeGapCannotBeJumpedByAnySequence()
+        {
+            float gap = Gap("Stabilize Exit", "Bridge Far Platform");
+
+            Assert.GreaterOrEqual(gap, LongestJumpMeasured + 3f);
+        }
+
+        [Test]
+        public void TheBridgeIsAFragmentedStructureThatFillsTheGapAtTheHeightOfBothBanks()
+        {
+            var bridge = GameObject.Find("Fragmented Bridge").GetComponent<FragmentedStructure>();
+            float minX = float.MaxValue;
+            float maxX = float.MinValue;
+
+            foreach (Bounds bounds in OrderedBounds(bridge))
+            {
+                minX = Mathf.Min(minX, bounds.min.x);
+                maxX = Mathf.Max(maxX, bounds.max.x);
+                Assert.AreEqual(ColliderTop("Stabilize Exit"), bounds.max.y, 0.01f, "the deck must be flush with the banks");
+            }
+
+            Assert.AreEqual(GameObject.Find("Stabilize Exit").GetComponent<Collider>().bounds.max.x, minX, 0.02f);
+            Assert.AreEqual(ColliderLeft("Bridge Far Platform"), maxX, 0.02f);
+            Assert.AreEqual(0, FragmentedStructureTools.GetWarnings(bridge).Count);
+        }
+
+        [Test]
+        public void TheBridgeStaysSolidLongEnoughToCrossItCalmlyWithTheSlowestPersonality()
+        {
+            var bridge = GameObject.Find("Fragmented Bridge").GetComponent<FragmentedStructure>();
+            float gap = Gap("Stabilize Exit", "Bridge Far Platform");
+            PersonalityDefinition protector = Load("Protector");
+            var ability = (StabilizeAbility)Load("Perfectionist").abilities[0];
+
+            float duration = bridge.Stability.ResolveDuration(ability.duration);
+            float crossingTime = gap / protector.movementParams.maxRunSpeed;
+
+            Assert.GreaterOrEqual(duration - bridge.Stability.warningTime, crossingTime * 1.5f);
+        }
+
+        [Test]
+        public void TheBridgeAndTheStairAreInReachOfTheStabilizeFromTheirEdge()
+        {
+            var ability = (StabilizeAbility)Load("Perfectionist").abilities[0];
+
+            foreach ((string structureName, float standX, float standY) in new[]
+            {
+                ("Fragmented Bridge", GameObject.Find("Stabilize Exit").GetComponent<Collider>().bounds.max.x - 0.5f, ColliderTop("Stabilize Exit") + 1f),
+                ("Fragmented Stair", ColliderLeft("Bridge Far Platform 2") + 0.5f, ColliderTop("Bridge Far Platform 2") + 1f),
+            })
+            {
+                var structure = GameObject.Find(structureName).GetComponent<FragmentedStructure>();
+                var point = new Vector3(standX, standY, 0f);
+
+                // The wave measures the distance to the reach area, which covers the whole ordered shape.
+                Bounds whole = OrderedBounds(structure)[0];
+                foreach (Bounds bounds in OrderedBounds(structure))
+                {
+                    whole.Encapsulate(bounds);
+                }
+
+                Assert.LessOrEqual(Mathf.Sqrt(whole.SqrDistance(point)), ability.radius, structureName + " must be found by the Stabilize wave.");
+            }
+        }
+
+        [Test]
+        public void TheStairLeadsToALedgeTooHighForAnySequenceAndEveryStepCanBeClimbed()
+        {
+            var stair = GameObject.Find("Fragmented Stair").GetComponent<FragmentedStructure>();
+            float baseTop = ColliderTop("Bridge Far Platform 2");
+            float ledgeTop = ColliderTop("Ledge");
+
+            Assert.GreaterOrEqual(ledgeTop - baseTop, HighestClimbMeasured + 2f);
+
+            float lowestJump = float.MaxValue;
+            foreach (string personalityName in new[] { "Perfectionist", "Child", "Protector" })
+            {
+                lowestJump = Mathf.Min(lowestJump, Load(personalityName).movementParams.jumpHeight);
+            }
+
+            var steps = OrderedBounds(stair);
+            steps.Sort((a, b) => a.center.x.CompareTo(b.center.x));
+
+            float previousTop = baseTop;
+            foreach (Bounds step in steps)
+            {
+                Assert.Less(step.max.y - previousTop, lowestJump - 0.2f, "every step must be climbable by the weakest jump");
+                previousTop = step.max.y;
+            }
+
+            Assert.AreEqual(ledgeTop, previousTop, 0.02f, "the last step is flush with the ledge");
+        }
+
+        [Test]
+        public void TheFarSideOfTheBridgeAndTheLedgeHaveRespawnPoints()
+        {
+            float farStart = GameObject.Find("Bridge Far Platform").GetComponent<Collider>().bounds.min.x;
+            float ledgeStart = GameObject.Find("Ledge").GetComponent<Collider>().bounds.min.x;
+
+            Assert.Greater(GameObject.Find("Respawn Point 8").transform.position.x, farStart);
+            Assert.Greater(GameObject.Find("Respawn Point 9").transform.position.x, ledgeStart);
+            Assert.IsTrue(GameObject.Find("Respawn Point 8").GetComponent<Collider>().isTrigger);
+        }
+
+        [Test]
+        public void TheRightWallIsBeyondTheLedge()
+        {
+            Assert.Greater(GameObject.Find("Wall Right").GetComponent<Collider>().bounds.min.x, GameObject.Find("Ledge").GetComponent<Collider>().bounds.max.x);
         }
 
         private static bool IsBlocked(PersonalityDefinition personality)

@@ -7,28 +7,10 @@ namespace ProjectSplit.Character
     // platform, so it goes on whatever the character does after triggering it.
     [DisallowMultipleComponent]
     [AddComponentMenu("Project Split/Level/Unstable Platform")]
-    public class UnstablePlatform : KinematicPlatform
+    public class UnstablePlatform : KinematicPlatform, IStabilizable
     {
         private const float NoiseRatio = 2.236f;
         private const float SecondWaveWeight = 0.6f;
-        private const float MinimumDuration = 0.01f;
-        private const float ShakeSpeed = 53f;
-
-        // Where the platform is in its cycle of instability.
-        public enum StabilityState
-        {
-            // Swaying with its full strength.
-            Unstable,
-
-            // Moving to the ordered position. The stable time starts when it gets there.
-            Settling,
-
-            // Still at the ordered position.
-            Stable,
-
-            // Swaying again, with a strength that grows from zero.
-            Destabilizing
-        }
 
         [Header("Sway")]
         [Tooltip("How far the platform moves from its ordered position, in units.")]
@@ -50,58 +32,31 @@ namespace ProjectSplit.Character
         [SerializeField] private MovementParams slopeReference;
 
         [Header("Stability")]
-        [Tooltip("Seconds the platform takes to reach its ordered position after it is stabilized.")]
-        [Min(0.01f)]
-        [SerializeField] private float settleDuration = 0.8f;
-
-        [Tooltip("Seconds the sway takes to grow back to its full strength when the stable time ends.")]
-        [Min(0.01f)]
-        [SerializeField] private float destabilizeDuration = 2f;
-
-        [Header("Warning")]
-        [Tooltip("Seconds before the end of the stable time in which the platform warns that it is about to end.")]
-        [Min(0f)]
-        [SerializeField] private float warningTime = 1f;
-
-        [Tooltip("How far the look of the platform shakes, at the end of the warning. It only moves the look, not the collider.")]
-        [Min(0f)]
-        [SerializeField] private float warningShake = 0.06f;
-
-        [Tooltip("How many times per second the color flashes during the warning.")]
-        [Min(0f)]
-        [SerializeField] private float warningFlashRate = 6f;
+        [SerializeField] private StabilitySettings stability = new StabilitySettings(0.8f, 2f, 1f);
 
         [Header("Look")]
         [Tooltip("The object with the renderers of the platform. It has no collider, so it can shake without moving the platform.")]
         [SerializeField] private Transform visual;
 
-        [SerializeField] private Color unstableColor = new Color(1f, 0.55f, 0.15f);
-        [SerializeField] private Color stableColor = new Color(0.3f, 0.85f, 0.4f);
-        [SerializeField] private Color warningColor = new Color(1f, 0.2f, 0.2f);
-
-        private static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
-        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        [SerializeField] private StabilityLook look = new StabilityLook();
 
         private readonly float[] phases = new float[6];
+        private StabilityCycle cycle;
         private Renderer[] renderers;
         private MaterialPropertyBlock propertyBlock;
         private Vector3 visualStart;
-        private StabilityState state = StabilityState.Unstable;
-        private float instability = 1f;
-        private float holdDuration;
-        private float holdLeft;
         private float time;
 
-        public StabilityState State => state;
+        public StabilityState State => cycle.State;
 
         // Seconds left of the stable time. It is 0 while the platform is not stable.
-        public float StableTimeLeft => state == StabilityState.Stable ? holdLeft : 0f;
+        public float StableTimeLeft => cycle.StableTimeLeft;
 
         // True in the last seconds of the stable time.
-        public bool IsWarning => state == StabilityState.Stable && holdLeft <= warningTime;
+        public bool IsWarning => cycle.IsWarning;
 
         // How strong the sway is, from 0 (ordered position) to 1 (full sway).
-        public float Instability => Smooth(instability);
+        public float Instability => cycle.Instability;
 
         // The tilt used: the set value, limited to the steepest slope a character can walk.
         public float MaxTilt => Mathf.Min(tilt, WalkableSlope);
@@ -114,6 +69,9 @@ namespace ProjectSplit.Character
         public MovementParams SlopeReference => slopeReference;
         public Transform Visual => visual;
 
+        // The times of the cycle. Change them before the platform wakes up.
+        public StabilitySettings Stability => stability;
+
         // Where the platform is ordered to be: in play mode where it started, otherwise where it is.
         public Vector3 OrderedPosition => Application.isPlaying ? Origin : transform.position;
 
@@ -121,21 +79,14 @@ namespace ProjectSplit.Character
         // Using it on a platform that is already stable starts the time again.
         public void Stabilize(float duration)
         {
-            holdDuration = Mathf.Max(duration, 0f);
-
-            if (state == StabilityState.Stable)
-            {
-                holdLeft = holdDuration;
-                return;
-            }
-
-            state = StabilityState.Settling;
+            cycle.Stabilize(stability.ResolveDuration(duration));
         }
 
         protected override void Awake()
         {
             base.Awake();
 
+            cycle = new StabilityCycle(stability);
             AssignPhases();
 
             if (visual != null)
@@ -162,43 +113,11 @@ namespace ProjectSplit.Character
         protected override void Plan(float deltaTime, out Vector2 position, out float angle)
         {
             time += deltaTime;
-            AdvanceState(deltaTime);
+            cycle.Advance(deltaTime);
 
-            float strength = Smooth(instability);
+            float strength = cycle.Instability;
             position = (Vector2)Origin + strength * new Vector2(Sway(0, 1), Sway(2, 3)) * amplitude;
             angle = strength * Sway(4, 5) * MaxTilt;
-        }
-
-        private void AdvanceState(float deltaTime)
-        {
-            switch (state)
-            {
-                case StabilityState.Settling:
-                    instability = Mathf.MoveTowards(instability, 0f, deltaTime / Mathf.Max(settleDuration, MinimumDuration));
-                    if (instability <= 0f)
-                    {
-                        state = StabilityState.Stable;
-                        holdLeft = holdDuration;
-                    }
-                    break;
-
-                case StabilityState.Stable:
-                    holdLeft -= deltaTime;
-                    if (holdLeft <= 0f)
-                    {
-                        holdLeft = 0f;
-                        state = StabilityState.Destabilizing;
-                    }
-                    break;
-
-                case StabilityState.Destabilizing:
-                    instability = Mathf.MoveTowards(instability, 1f, deltaTime / Mathf.Max(destabilizeDuration, MinimumDuration));
-                    if (instability >= 1f)
-                    {
-                        state = StabilityState.Unstable;
-                    }
-                    break;
-            }
         }
 
         // Two waves that never line up, so the sway is irregular. The result is between -1 and 1.
@@ -209,57 +128,17 @@ namespace ProjectSplit.Character
             return wave / 1.6f;
         }
 
-        private static float Smooth(float value)
-        {
-            return value * value * (3f - 2f * value);
-        }
-
         private void Update()
         {
-            ApplyColor();
-            ApplyShake();
-        }
-
-        private void ApplyColor()
-        {
-            if (renderers == null)
+            if (renderers != null)
             {
-                return;
+                StabilityLook.Paint(renderers, propertyBlock, look.GetColor(cycle, Time.time));
             }
 
-            Color color = Color.Lerp(stableColor, unstableColor, Smooth(instability));
-            if (IsWarning)
+            if (visual != null)
             {
-                float flash = 0.5f + 0.5f * Mathf.Sin(Time.time * warningFlashRate * Mathf.PI * 2f);
-                color = Color.Lerp(stableColor, warningColor, flash);
+                visual.localPosition = visualStart + look.GetShake(cycle, Time.time);
             }
-
-            propertyBlock.SetColor(BaseColorId, color);
-            propertyBlock.SetColor(ColorId, color);
-
-            foreach (Renderer target in renderers)
-            {
-                target.SetPropertyBlock(propertyBlock);
-            }
-        }
-
-        // A shake that only moves the look. It grows during the warning, so it can be told without the colors.
-        private void ApplyShake()
-        {
-            if (visual == null)
-            {
-                return;
-            }
-
-            Vector3 shake = Vector3.zero;
-            if (IsWarning && warningTime > 0f)
-            {
-                float growth = 1f - Mathf.Clamp01(holdLeft / warningTime);
-                float t = Time.time * ShakeSpeed;
-                shake = new Vector3(Mathf.Sin(t), Mathf.Sin(t * 1.3f + 1f), 0f) * (warningShake * growth);
-            }
-
-            visual.localPosition = visualStart + shake;
         }
 
         // The look is at the local position it had when the platform woke up.

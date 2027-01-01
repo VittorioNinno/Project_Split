@@ -12,6 +12,11 @@ namespace ProjectSplit.Character
         private const float MinimumMove = 0.00001f;
         private const float PenetrationTolerance = 0.002f;
 
+        // A platform made of several colliders can be entered across the seam between two of them, and pushing out of one
+        // collider then pushes into the next. The character is moved along one axis, in steps, until it is free of all of them.
+        private const float EscapeStep = 0.05f;
+        private const float MaxEscapeDistance = 4f;
+
         // How far from the character a platform is still looked at. It must be more than a platform moves in one step.
         private const float SearchMargin = 0.5f;
 
@@ -98,12 +103,98 @@ namespace ProjectSplit.Character
                 return true;
             }
 
+            Vector3 start = position;
             if (PushOut(ref position, parameters.skinWidth, count) && !IsPenetrating(position, count))
             {
                 return true;
             }
 
+            Vector3 pushed = position;
+            position = start;
+            if (HasSeveralCollidersOnOnePlatform(count) && TryEscapeAlongAxis(ref position, parameters.skinWidth))
+            {
+                return true;
+            }
+
+            position = pushed;
             return TryNudge(ref position, parameters.squeezeNudgeDistance, count);
+        }
+
+        private bool HasSeveralCollidersOnOnePlatform(int count)
+        {
+            for (int i = 1; i < count; i++)
+            {
+                if (platforms[i] == platforms[0])
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Finds the shortest way out along up, down, left or right that leaves the character free of every collider
+        // of the platforms, stopping at fixed ground on the way. Returns false when there is none within the limit.
+        private bool TryEscapeAlongAxis(ref Vector3 position, float skinWidth)
+        {
+            float bestDistance = float.MaxValue;
+            Vector3 bestPosition = position;
+
+            foreach (Vector2 direction in NudgeDirections)
+            {
+                for (float distance = EscapeStep; distance <= MaxEscapeDistance && distance < bestDistance; distance += EscapeStep)
+                {
+                    Vector3 candidate = position + (Vector3)(direction * (distance + skinWidth));
+                    EscapeState state = CheckEscape(candidate);
+
+                    if (state == EscapeState.Blocked)
+                    {
+                        break;
+                    }
+
+                    if (state == EscapeState.Free)
+                    {
+                        bestDistance = distance;
+                        bestPosition = candidate;
+                        break;
+                    }
+                }
+            }
+
+            if (bestDistance == float.MaxValue)
+            {
+                return false;
+            }
+
+            position = bestPosition;
+            return true;
+        }
+
+        private enum EscapeState
+        {
+            Free,
+            InsidePlatform,
+            Blocked
+        }
+
+        // Looks at everything the character would overlap at a position, not only what it overlapped before.
+        private EscapeState CheckEscape(Vector3 position)
+        {
+            int found = caster.FindOverlaps(position, scratch);
+            bool inside = false;
+
+            for (int i = 0; i < found; i++)
+            {
+                KinematicPlatform platform = scratch[i].GetComponentInParent<KinematicPlatform>();
+                if (platform == null)
+                {
+                    return EscapeState.Blocked;
+                }
+
+                inside |= TryGetPenetration(position, scratch[i], platform, out _, out _);
+            }
+
+            return inside ? EscapeState.InsidePlatform : EscapeState.Free;
         }
 
         private int CollectPlatforms(Vector3 position)
@@ -199,11 +290,13 @@ namespace ProjectSplit.Character
         // with the platform at the position it will have at the end of the step.
         private bool TryGetPenetration(Vector3 position, int index, out Vector2 direction, out float distance)
         {
+            return TryGetPenetration(position, platformColliders[index], platforms[index], out direction, out distance);
+        }
+
+        private bool TryGetPenetration(Vector3 position, Collider other, KinematicPlatform platform, out Vector2 direction, out float distance)
+        {
             direction = Vector2.zero;
             distance = 0f;
-
-            Collider other = platformColliders[index];
-            KinematicPlatform platform = platforms[index];
 
             // A collider on a child keeps its place relative to the platform, turned with it.
             Quaternion plannedRotation = platform.PlannedRotation;

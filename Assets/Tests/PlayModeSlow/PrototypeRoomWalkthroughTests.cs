@@ -15,6 +15,9 @@ namespace ProjectSplit.Character.Tests
     {
         private const string ScenePath = "Assets/Scenes/PrototypeRoom.unity";
 
+        // Steps the jump button is held to reach the full height of a jump.
+        private const int JumpHoldSteps = 20;
+
         private PersonalityDefinition[] personalities;
         private CharacterAbilities abilities;
 
@@ -39,6 +42,125 @@ namespace ProjectSplit.Character.Tests
 
             Assert.IsTrue(motor.IsGrounded);
             Assert.AreEqual(10f, FeetHeight(), 0.3f, "The character must stand on the last ledge.");
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator EveryPersonalityCrossesTheStabilizedBridgeCalmly()
+        {
+            yield return LoadRoom();
+
+            foreach (PersonalityDefinition crossing in personalities)
+            {
+                yield return StabilizeTheBridge();
+                var bridge = GameObject.Find("Fragmented Bridge").GetComponent<FragmentedStructure>();
+                float farStart = GameObject.Find("Bridge Far Platform").GetComponent<Collider>().bounds.min.x;
+
+                Assert.IsTrue(personalityBody.TrySwitchTo(crossing));
+                yield return Walk(farStart + 3f);
+
+                Assert.IsTrue(motor.IsGrounded, crossing.personalityName);
+                Assert.AreEqual(10f, FeetHeight(), 0.3f, crossing.personalityName + " must stand on the far side.");
+                Assert.Greater(body.position.x, farStart, crossing.personalityName);
+                Assert.Greater(bridge.StableTimeLeft, 3f, crossing.personalityName + " must cross with time to spare.");
+            }
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheBridgeCannotBeCrossedWithoutStabilizing()
+        {
+            yield return LoadRoom();
+            yield return PlaceOnTheBridgeEdge();
+
+            var bridge = GameObject.Find("Fragmented Bridge").GetComponent<FragmentedStructure>();
+            Assert.IsFalse(bridge.IsSolid);
+
+            yield return Walk(GameObject.Find("Bridge Far Platform").GetComponent<Collider>().bounds.min.x + 3f);
+            Assert.Less(body.position.x, GameObject.Find("Bridge Far Platform").GetComponent<Collider>().bounds.min.x, "Without the bridge the character falls in the gap.");
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheStabilizedStairIsClimbedToTheLedge()
+        {
+            yield return LoadRoom();
+
+            var stair = GameObject.Find("Fragmented Stair").GetComponent<FragmentedStructure>();
+            float stairStart = GameObject.Find("Bridge Far Platform 2").GetComponent<Collider>().bounds.min.x;
+            float ledgeTop = GameObject.Find("Ledge").GetComponent<Collider>().bounds.max.y;
+
+            motor.Teleport(new Vector3(stairStart - 6f, 10f + personalityBody.Current.capsuleHeight * 0.5f + 0.05f, 0f));
+            yield return StepsUntil(() => motor.IsGrounded, 100);
+            yield return PositionAt(stairStart - 4f);
+            yield return UseAbility();
+            yield return StepsUntil(() => stair.IsSolid, 200);
+            Assert.IsTrue(stair.IsSolid);
+
+            yield return ClimbSteps(stairStart, 2.2f, 8);
+
+            Assert.IsTrue(motor.IsGrounded);
+            Assert.AreEqual(ledgeTop, FeetHeight(), 0.3f, "The character must stand on the ledge.");
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TheLedgeCannotBeReachedWithoutTheStair()
+        {
+            yield return LoadRoom();
+
+            float stairStart = GameObject.Find("Bridge Far Platform 2").GetComponent<Collider>().bounds.min.x;
+            motor.Teleport(new Vector3(stairStart - 2f, 10f + personalityBody.Current.capsuleHeight * 0.5f + 0.05f, 0f));
+            yield return StepsUntil(() => motor.IsGrounded, 100);
+
+            yield return Walk(stairStart + 6f, new RunJump(stairStart - 1f, 25));
+
+            Assert.Less(FeetHeight(), 12f, "The ledge is out of reach while the stair is scattered.");
+        }
+
+        // Runs up a row of steps, jumping from the ground a little before each riser.
+        private IEnumerator ClimbSteps(float firstRiser, float stepWidth, int stepCount)
+        {
+            float radius = personalityBody.Current.capsuleRadius;
+            int nextStep = 0;
+            float end = firstRiser + stepWidth * stepCount + 2f;
+
+            int holdLeft = 0;
+
+            Stick(1f);
+            for (int frame = 0; frame < 1500 && body.position.x < end; frame++)
+            {
+                if (holdLeft == 0 && nextStep < stepCount && motor.IsGrounded && body.position.x + radius + 0.6f >= firstRiser + stepWidth * nextStep)
+                {
+                    holdLeft = JumpHoldSteps;
+                    nextStep++;
+                }
+
+                Button(holdLeft > 0);
+                holdLeft = Mathf.Max(holdLeft - 1, 0);
+                yield return Steps(1);
+            }
+
+            Button(false);
+            Stick(0f);
+            yield return Steps(20);
+        }
+
+        private IEnumerator PlaceOnTheBridgeEdge()
+        {
+            float edge = GameObject.Find("Stabilize Exit").GetComponent<Collider>().bounds.max.x;
+            motor.Teleport(new Vector3(edge - 3f, 10f + personalityBody.Current.capsuleHeight * 0.5f + 0.05f, 0f));
+            yield return StepsUntil(() => motor.IsGrounded, 100);
+            yield return PositionAt(edge - 0.6f);
+        }
+
+        // Goes back to the near bank as Perfectionist and waits until the bridge is solid.
+        private IEnumerator StabilizeTheBridge()
+        {
+            Assert.IsTrue(personalityBody.TrySwitchTo(perfectionist));
+            var bridge = GameObject.Find("Fragmented Bridge").GetComponent<FragmentedStructure>();
+            yield return StepsUntil(() => bridge.State == StabilityState.Unstable, 2000);
+            yield return PlaceOnTheBridgeEdge();
+            yield return StepsUntil(() => abilities.Stabilize.CooldownLeft <= 0f, 100);
+            yield return UseAbility();
+            yield return StepsUntil(() => bridge.IsSolid, 200);
+            Assert.IsTrue(bridge.IsSolid);
         }
 
         [UnityTest, Timeout(600000)]
@@ -285,8 +407,8 @@ namespace ProjectSplit.Character.Tests
             Assert.IsTrue(personalityBody.TrySwitchTo(perfectionist));
             yield return PositionAt(189.5f);
             yield return UseAbility();
-            yield return StepsUntil(() => single.State == UnstablePlatform.StabilityState.Stable, 200);
-            Assert.AreEqual(UnstablePlatform.StabilityState.Stable, single.State);
+            yield return StepsUntil(() => single.State == StabilityState.Stable, 200);
+            Assert.AreEqual(StabilityState.Stable, single.State);
 
             yield return Walk(205f, new RunJump(190.3f, 25), new RunJump(196.3f, 25));
             Assert.IsTrue(motor.IsGrounded);
@@ -295,20 +417,20 @@ namespace ProjectSplit.Character.Tests
             // From the start of the row only the first two platforms are in reach.
             yield return PositionAt(208.6f);
             yield return UseAbility();
-            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, first.State);
-            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, second.State);
-            Assert.AreEqual(UnstablePlatform.StabilityState.Unstable, third.State, "The third platform is out of reach.");
-            yield return StepsUntil(() => first.State == UnstablePlatform.StabilityState.Stable && second.State == UnstablePlatform.StabilityState.Stable, 200);
+            Assert.AreNotEqual(StabilityState.Unstable, first.State);
+            Assert.AreNotEqual(StabilityState.Unstable, second.State);
+            Assert.AreEqual(StabilityState.Unstable, third.State, "The third platform is out of reach.");
+            yield return StepsUntil(() => first.State == StabilityState.Stable && second.State == StabilityState.Stable, 200);
 
             yield return Walk(215.1f, new RunJump(209.1f, 12), new RunJump(212.9f, 12));
             Assert.AreEqual(6f, FeetHeight(), 0.3f, "The character must stand on the second platform.");
             yield return PositionAt(215.1f);
             yield return StepsUntil(() => abilities.Stabilize.CooldownLeft <= 0f, 100);
             yield return UseAbility();
-            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, third.State, "From the second platform the third is in reach.");
+            Assert.AreNotEqual(StabilityState.Unstable, third.State, "From the second platform the third is in reach.");
 
             Assert.IsTrue(personalityBody.TrySwitchTo(child));
-            yield return StepsUntil(() => third.State == UnstablePlatform.StabilityState.Stable, 200);
+            yield return StepsUntil(() => third.State == StabilityState.Stable, 200);
             yield return DoubleJumpOnto(216.2f, 218.9f);
             Assert.AreEqual(10f, FeetHeight(), 0.3f, "Child must land on the third platform.");
 

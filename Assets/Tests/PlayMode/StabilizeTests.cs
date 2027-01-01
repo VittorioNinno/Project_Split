@@ -66,8 +66,8 @@ namespace ProjectSplit.Character.Tests
             yield return PressAbility();
             yield return Steps(5);
 
-            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, near.State);
-            Assert.AreEqual(UnstablePlatform.StabilityState.Unstable, far.State);
+            Assert.AreNotEqual(StabilityState.Unstable, near.State);
+            Assert.AreEqual(StabilityState.Unstable, far.State);
         }
 
         [UnityTest]
@@ -85,8 +85,8 @@ namespace ProjectSplit.Character.Tests
             yield return PressAbility();
             yield return Steps(5);
 
-            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, inside.State, "the nearest point is in range");
-            Assert.AreEqual(UnstablePlatform.StabilityState.Unstable, outside.State, "the nearest point is out of range");
+            Assert.AreNotEqual(StabilityState.Unstable, inside.State, "the nearest point is in range");
+            Assert.AreEqual(StabilityState.Unstable, outside.State, "the nearest point is out of range");
         }
 
         [UnityTest]
@@ -103,7 +103,7 @@ namespace ProjectSplit.Character.Tests
             yield return Steps(3);
 
             Assert.IsFalse(motor.IsGrounded);
-            Assert.AreNotEqual(UnstablePlatform.StabilityState.Unstable, platform.State);
+            Assert.AreNotEqual(StabilityState.Unstable, platform.State);
         }
 
         // The wave
@@ -176,15 +176,15 @@ namespace ProjectSplit.Character.Tests
             SetFramesPerSecond(framesPerSecond);
 
             yield return PressAbility();
-            yield return StepsUntil(() => platform.State == UnstablePlatform.StabilityState.Stable, 200);
-            Assert.AreEqual(UnstablePlatform.StabilityState.Stable, platform.State);
+            yield return StepsUntil(() => platform.State == StabilityState.Stable, 200);
+            Assert.AreEqual(StabilityState.Stable, platform.State);
             Assert.AreEqual(stabilize.duration, platform.StableTimeLeft, 0.05f, "the time starts when it arrives");
 
             yield return Steps(75);
-            Assert.AreEqual(UnstablePlatform.StabilityState.Stable, platform.State, "still stable after 1.5 s");
+            Assert.AreEqual(StabilityState.Stable, platform.State, "still stable after 1.5 s");
 
             yield return Steps(40);
-            Assert.AreNotEqual(UnstablePlatform.StabilityState.Stable, platform.State, "over after 2.3 s");
+            Assert.AreNotEqual(StabilityState.Stable, platform.State, "over after 2.3 s");
         }
 
         [UnityTest]
@@ -196,7 +196,7 @@ namespace ProjectSplit.Character.Tests
             yield return Settle();
 
             yield return PressAbility();
-            yield return StepsUntil(() => platform.State == UnstablePlatform.StabilityState.Stable, 200);
+            yield return StepsUntil(() => platform.State == StabilityState.Stable, 200);
             yield return Steps(60);
             float before = platform.StableTimeLeft;
             Assert.Less(before, stabilize.duration - 0.8f);
@@ -221,7 +221,7 @@ namespace ProjectSplit.Character.Tests
             yield return Steps(40);
             Assert.Less(body.position.x, -4f);
 
-            Assert.AreEqual(UnstablePlatform.StabilityState.Stable, platform.State);
+            Assert.AreEqual(StabilityState.Stable, platform.State);
             Assert.AreEqual(platform.OrderedPosition.x, platform.Body.position.x, 0.01f);
         }
 
@@ -280,7 +280,7 @@ namespace ProjectSplit.Character.Tests
             }
 
             Assert.Less(largestStep, 0.1f, "it never jumps");
-            yield return StepsUntil(() => platform.State == UnstablePlatform.StabilityState.Stable, 100);
+            yield return StepsUntil(() => platform.State == StabilityState.Stable, 100);
 
             Vector2 ordered = platform.OrderedPosition;
             for (int step = 0; step < 50; step++)
@@ -300,8 +300,8 @@ namespace ProjectSplit.Character.Tests
             SetFramesPerSecond(framesPerSecond);
 
             yield return PressAbility();
-            yield return StepsUntil(() => platform.State == UnstablePlatform.StabilityState.Destabilizing, 200);
-            Assert.AreEqual(UnstablePlatform.StabilityState.Destabilizing, platform.State);
+            yield return StepsUntil(() => platform.State == StabilityState.Destabilizing, 200);
+            Assert.AreEqual(StabilityState.Destabilizing, platform.State);
             Assert.AreEqual(0f, platform.Instability, 0.05f, "the sway starts from zero");
 
             float previousStrength = platform.Instability;
@@ -334,7 +334,7 @@ namespace ProjectSplit.Character.Tests
             Assert.AreEqual(0f, platform.VisualOffset.magnitude, 1e-5f, "an unstable platform does not shake");
 
             yield return PressAbility();
-            yield return StepsUntil(() => platform.State == UnstablePlatform.StabilityState.Stable, 200);
+            yield return StepsUntil(() => platform.State == StabilityState.Stable, 200);
             yield return null;
             Color stableColor = LookColor(platform);
             Assert.IsFalse(platform.IsWarning);

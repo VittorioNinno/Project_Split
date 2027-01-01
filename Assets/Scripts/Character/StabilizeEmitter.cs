@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace ProjectSplit.Character
 {
-    // Carries out Stabilize: when the character uses it, plays the wave and stabilizes the platforms in reach.
-    // The distance is measured to the nearest point of each platform, the same radius the wave grows to.
+    // Carries out Stabilize: when the character uses it, plays the wave and stabilizes the objects in reach.
+    // The distance is measured to the nearest point of each collider, the same radius the wave grows to.
     [DisallowMultipleComponent]
     [AddComponentMenu("Project Split/Character/Stabilize Emitter")]
     public class StabilizeEmitter : MonoBehaviour
@@ -18,8 +18,9 @@ namespace ProjectSplit.Character
         [SerializeField] private StabilizeWave wave;
 
         private readonly Collider[] found = new Collider[BufferSize];
+        private readonly IStabilizable[] stabilized = new IStabilizable[BufferSize];
 
-        // Platforms stabilized by the last use.
+        // Objects stabilized by the last use.
         public int LastCount { get; private set; }
 
         private void OnEnable()
@@ -50,19 +51,35 @@ namespace ProjectSplit.Character
             }
 
             LastCount = 0;
-            int count = Physics.OverlapSphereNonAlloc(transform.position, ability.radius, found, ~0, QueryTriggerInteraction.Ignore);
+
+            // Triggers count too: an object can be out of collision and still be reached through its reach area.
+            int count = Physics.OverlapSphereNonAlloc(transform.position, ability.radius, found, ~0, QueryTriggerInteraction.Collide);
 
             for (int i = 0; i < count; i++)
             {
-                UnstablePlatform platform = found[i].GetComponentInParent<UnstablePlatform>();
-                if (platform == null || !IsWithinReach(found[i], ability.radius))
+                IStabilizable target = found[i].GetComponentInParent<IStabilizable>();
+                if (target == null || WasStabilized(target) || !IsWithinReach(found[i], ability.radius))
                 {
                     continue;
                 }
 
-                platform.Stabilize(ability.duration);
+                target.Stabilize(ability.duration);
+                stabilized[LastCount] = target;
                 LastCount++;
             }
+        }
+
+        private bool WasStabilized(IStabilizable target)
+        {
+            for (int i = 0; i < LastCount; i++)
+            {
+                if (stabilized[i] == target)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // Checks the distance to the nearest point of the collider, so the result matches the wave.
