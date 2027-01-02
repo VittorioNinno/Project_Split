@@ -16,6 +16,9 @@ namespace ProjectSplit.Character
         [Tooltip("Body that receives the personality.")]
         [SerializeField] private PersonalityBody body;
 
+        [Tooltip("Optional. When set, only the unlocked personalities can be selected.")]
+        [SerializeField] private PersonalityRoster roster;
+
         [Header("Personalities")]
         [Tooltip("Personalities in the order they are cycled through.")]
         [SerializeField] private PersonalityDefinition[] personalities = new PersonalityDefinition[0];
@@ -39,18 +42,27 @@ namespace ProjectSplit.Character
             input.PersonalityStepRequested -= Step;
         }
 
-        // Moves to the previous (-1) or the next (+1) personality. A refused switch keeps the current one.
+        // Moves to the previous (-1) or the next (+1) available personality. A refused switch keeps the current one.
         private void Step(int direction)
         {
             int count = personalities.Length;
-            if (count == 0)
+            int index = Array.IndexOf(personalities, body.Current);
+
+            if (index < 0)
             {
-                return;
+                index = direction > 0 ? -1 : count;
             }
 
-            int index = Array.IndexOf(personalities, body.Current);
-            int next = index < 0 ? (direction > 0 ? 0 : count - 1) : (index + direction + count) % count;
-            body.TrySwitchTo(personalities[next]);
+            for (int attempt = 0; attempt < count; attempt++)
+            {
+                index = (index + direction + count) % count;
+
+                if (roster == null || roster.IsUnlocked(personalities[index]))
+                {
+                    body.TrySwitchTo(personalities[index]);
+                    return;
+                }
+            }
         }
     }
 }

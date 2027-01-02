@@ -72,6 +72,60 @@ namespace ProjectSplit.Character
             ApplyDevices();
         }
 
+        // True in the frame the named action was used. False for an unknown action or while the input is off.
+        public bool WasPerformedThisFrame(string actionName)
+        {
+            InputAction action = map?.FindAction(actionName);
+            return action != null && action.WasPerformedThisFrame();
+        }
+
+        // The key or button of the named action for the device the player used last. Empty for an unknown action.
+        public string GetBindingLabel(string actionName)
+        {
+            InputAction action = map?.FindAction(actionName);
+            if (action == null)
+            {
+                return string.Empty;
+            }
+
+            string group = UsesGamepad() ? "Gamepad" : "Keyboard";
+
+            for (int index = 0; index < action.bindings.Count; index++)
+            {
+                InputBinding binding = action.bindings[index];
+                bool inGroup = !binding.isPartOfComposite && binding.groups != null && binding.groups.Contains(group);
+                bool compositeInGroup = binding.isComposite && HasPartInGroup(action, index, group);
+
+                if (inGroup || compositeInGroup)
+                {
+                    return action.GetBindingDisplayString(index, InputBinding.DisplayStringOptions.DontIncludeInteractions);
+                }
+            }
+
+            return string.Empty;
+        }
+
+        private static bool HasPartInGroup(InputAction action, int compositeIndex, string group)
+        {
+            for (int index = compositeIndex + 1; index < action.bindings.Count && action.bindings[index].isPartOfComposite; index++)
+            {
+                string groups = action.bindings[index].groups;
+                if (groups != null && groups.Contains(group))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool UsesGamepad()
+        {
+            Gamepad gamepad = Gamepad.current;
+            Keyboard keyboard = Keyboard.current;
+            return gamepad != null && (keyboard == null || gamepad.lastUpdateTime > keyboard.lastUpdateTime);
+        }
+
         // Returns true once for each ability press, even if it happened between two physics steps.
         public bool ConsumeAbilityPressed()
         {
