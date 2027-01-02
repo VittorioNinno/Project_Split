@@ -1,29 +1,23 @@
 using System.Collections.Generic;
 using NUnit.Framework;
 using UnityEditor;
-using UnityEditor.SceneManagement;
 using UnityEngine;
-using ProjectSplit.CameraRig;
 
 namespace ProjectSplit.Character.Editor.Tests
 {
     // Checks the measures, the respawns, the hints and the colors of the first room of Level01.
-    public class Level01RoomOneTests
+    public class Level01RoomOneTests : Level01SceneFixture
     {
-        private const string ScenePath = "Assets/Scenes/Level01.unity";
         private const float JumpLimit = 0.75f;
         private const float MaxLostSeconds = 15f;
-        private const float FieldOfView = 40f;
 
         private MovementParams perfectionist;
         private JumpPrediction fullJump;
 
         [SetUp]
-        public void OpenLevel()
+        public void LoadPerfectionist()
         {
-            EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
-            Physics.SyncTransforms();
-            perfectionist = AssetDatabase.LoadAssetAtPath<MovementParams>("Assets/Data/Personalities/PerfectionistMovement.asset");
+            perfectionist = LoadMovement("Perfectionist");
             fullJump = JumpTrajectory.Simulate(perfectionist, true, 1f, 0.02f);
         }
 
@@ -83,7 +77,7 @@ namespace ProjectSplit.Character.Editor.Tests
             Assert.AreEqual(1, start.arraySize);
             Assert.AreEqual("Perfectionist", ((PersonalityDefinition)start.GetArrayElementAtIndex(0).objectReferenceValue).personalityName);
 
-            var point = Object.FindAnyObjectByType<PersonalityUnlockPoint>();
+            var point = Find("Unlock Child").GetComponent<PersonalityUnlockPoint>();
             Assert.AreEqual("Child", point.Personality.personalityName);
             Assert.Greater(point.transform.position.x, Left("Plateau End"), "The unlock is on the last plateau.");
 
@@ -119,6 +113,11 @@ namespace ProjectSplit.Character.Editor.Tests
             var zones = new Dictionary<string, ControlHintZone>();
             foreach (ControlHintZone zone in Object.FindObjectsByType<ControlHintZone>())
             {
+                if (zone.transform.position.x > Right("Plateau End"))
+                {
+                    continue;
+                }
+
                 zones[zone.ActionName] = zone;
                 var serialized = new SerializedObject(zone);
                 Assert.IsNotNull(serialized.FindProperty("input").objectReferenceValue, zone.name);
@@ -150,45 +149,13 @@ namespace ProjectSplit.Character.Editor.Tests
         [Test]
         public void TheCameraShowsBothEndsOfEveryBridgeFromTheEdge()
         {
-            var body = Object.FindAnyObjectByType<SideCameraBody>();
-
             foreach ((string floor, string bridge) in new[] { ("Floor Bridge Before", "Bridge Void"), ("Floor Short Gap After", "Bridge Combined") })
             {
                 Bounds bounds = BridgeBounds(bridge);
                 var edge = new Vector2(Right(floor) - 0.5f, Top(floor) + 1f);
 
-                ZoneSettings settings = ZoneSelector.Select(body.Zones, edge, body.Profile.DefaultZone);
-                CameraFrame frame = CameraFrame.Create(edge + settings.Offset, settings.Distance, FieldOfView, 16f / 9f);
-
-                Assert.IsTrue(frame.Contains(bounds, 0.02f), bridge + " is in view from its edge.");
+                Assert.IsTrue(CameraShows(edge, bounds), bridge + " is in view from its edge.");
             }
-        }
-
-        private static GameObject Find(string name)
-        {
-            GameObject found = GameObject.Find(name);
-            Assert.IsNotNull(found, name + " is missing.");
-            return found;
-        }
-
-        private static float Left(string name) => Find(name).GetComponent<Collider>().bounds.min.x;
-        private static float Right(string name) => Find(name).GetComponent<Collider>().bounds.max.x;
-        private static float Top(string name) => Find(name).GetComponent<Collider>().bounds.max.y;
-        private static float Gap(string before, string after) => Left(after) - Right(before);
-
-        private static Bounds BridgeBounds(string name)
-        {
-            var structure = Find(name).GetComponent<FragmentedStructure>();
-            var boxes = new List<(Vector3 center, Quaternion rotation, Vector3 size)>();
-            structure.GetOrderedBoxes(boxes);
-
-            var bounds = new Bounds(structure.transform.TransformPoint(boxes[0].center), Vector3.zero);
-            foreach ((Vector3 center, Quaternion rotation, Vector3 size) box in boxes)
-            {
-                bounds.Encapsulate(new Bounds(structure.transform.TransformPoint(box.center), box.size));
-            }
-
-            return bounds;
         }
     }
 }

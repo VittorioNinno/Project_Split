@@ -62,6 +62,11 @@ namespace ProjectSplit.Character.Editor.Tests
             Assert.IsNotNull(GetReference(personalityBody, "initialPersonality"));
             Assert.AreSame(visual.GetComponent<Renderer>(), GetReference(appearance, "visual"));
             Assert.AreSame(personalityBody, GetReference(appearance, "body"));
+
+            var reaction = character.GetComponent<SwitchRefusedReaction>();
+            Assert.IsNotNull(reaction);
+            Assert.AreSame(personalityBody, GetReference(reaction, "body"));
+            Assert.AreSame(visual, GetReference(reaction, "visual"));
             var abilities = character.GetComponent<CharacterAbilities>();
             Assert.IsNotNull(abilities);
             Assert.AreSame(abilities, GetReference(character.GetComponent<CharacterMotor>(), "abilities"));

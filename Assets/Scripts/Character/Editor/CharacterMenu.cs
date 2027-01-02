@@ -60,6 +60,10 @@ namespace ProjectSplit.Character.Editor
             AssignReference(appearance, "body", personalityBody);
             AssignReference(appearance, "visual", visual);
 
+            var refusedReaction = Undo.AddComponent<SwitchRefusedReaction>(character);
+            AssignReference(refusedReaction, "body", personalityBody);
+            AssignReference(refusedReaction, "visual", visual.transform);
+
             var switcher = Undo.AddComponent<PersonalitySwitcher>(character);
             AssignReference(switcher, "input", input);
             AssignReference(switcher, "body", personalityBody);

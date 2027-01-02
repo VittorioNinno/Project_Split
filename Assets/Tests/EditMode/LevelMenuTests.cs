@@ -93,6 +93,14 @@ namespace ProjectSplit.Character.Editor.Tests
             Assert.AreEqual(3, CreateWarnings(created.GetComponent<ControlHintZone>()).Count);
         }
 
+        [Test]
+        public void TheRefusedSwitchReactionInspectorWarnsAboutEveryMissingReference()
+        {
+            created = new GameObject("Reaction", typeof(SwitchRefusedReaction));
+
+            Assert.AreEqual(2, CreateWarnings(created.GetComponent<SwitchRefusedReaction>()).Count);
+        }
+
         private static System.Collections.Generic.List<HelpBox> CreateWarnings(Component target)
         {
             UnityEditor.Editor editor = UnityEditor.Editor.CreateEditor(target);

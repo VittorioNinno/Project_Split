@@ -2,8 +2,8 @@ using UnityEngine;
 
 namespace ProjectSplit.Character
 {
-    // Shows the name of a key while the character is in the zone. It disappears when the action is used,
-    // and it is never shown again. Leaving the zone without using the action only hides it until the character returns.
+    // Shows the name of a key while the character is in the zone. It disappears when the action is used
+    // the required number of times, and it is never shown again. Leaving the zone without using the action only hides it until the character returns.
     [DisallowMultipleComponent]
     [RequireComponent(typeof(Collider))]
     [AddComponentMenu("Project Split/Level/Control Hint Zone")]
@@ -23,7 +23,12 @@ namespace ProjectSplit.Character
         [Tooltip("Name of the input action whose key is shown, for example Jump or Ability.")]
         [SerializeField] private string actionName = "Jump";
 
+        [Tooltip("Times the action must be used while the hint shows before it disappears. Use 2 for a double jump.")]
+        [Min(1)]
+        [SerializeField] private int requiredPresses = 1;
+
         private bool inside;
+        private int presses;
 
         public string ActionName => actionName;
 
@@ -72,6 +77,7 @@ namespace ProjectSplit.Character
             if (IsShowing)
             {
                 IsShowing = false;
+                presses = 0;
                 label.gameObject.SetActive(false);
             }
         }
@@ -83,7 +89,7 @@ namespace ProjectSplit.Character
                 return;
             }
 
-            if (IsShowing && input.WasPerformedThisFrame(actionName))
+            if (IsShowing && input.WasPerformedThisFrame(actionName) && ++presses >= requiredPresses)
             {
                 Finish();
             }
@@ -95,7 +101,8 @@ namespace ProjectSplit.Character
 
             if (IsShowing)
             {
-                label.text = input.GetBindingLabel(actionName);
+                string key = input.GetBindingLabel(actionName);
+                label.text = requiredPresses > 1 ? key + " x" + requiredPresses : key;
             }
         }
 

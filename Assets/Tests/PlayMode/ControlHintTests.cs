@@ -5,7 +5,7 @@ using UnityEngine.TestTools;
 
 namespace ProjectSplit.Character.Tests
 {
-    // A control hint shows the name of a key until the action is used, and never again after that.
+    // A control hint shows the name of a key until the action is used the required number of times, and never again after that.
     public class ControlHintTests : PersonalityTestFixture
     {
         private const string Action = "Ability";
@@ -92,6 +92,36 @@ namespace ProjectSplit.Character.Tests
         }
 
         [UnityTest]
+        public IEnumerator AHintThatNeedsTwoPressesEndsOnTheSecondOne()
+        {
+            yield return StartInsideTheZone(2);
+            StringAssert.EndsWith("x2", zone.Label.text);
+
+            yield return Press();
+            Assert.IsTrue(zone.IsShowing, "One press does not end the hint.");
+
+            yield return Press();
+            Assert.IsTrue(zone.IsDone);
+            Assert.IsFalse(zone.Label.gameObject.activeSelf);
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingTheZoneStartsTheCountOfPressesAgain()
+        {
+            yield return StartInsideTheZone(2);
+            yield return Press();
+
+            motor.Teleport(new Vector3(20f, 1.05f, 0f));
+            yield return Steps(5);
+            motor.Teleport(new Vector3(0f, 1.05f, 0f));
+            yield return Steps(8);
+            Assert.IsTrue(zone.IsShowing);
+
+            yield return Press();
+            Assert.IsTrue(zone.IsShowing, "The press made before leaving is forgotten.");
+        }
+
+        [UnityTest]
         public IEnumerator AZoneWithoutAnInputIsDisabledWithAnError()
         {
             var zoneObject = new GameObject("Hint");
@@ -107,16 +137,24 @@ namespace ProjectSplit.Character.Tests
             Assert.IsFalse(built.enabled);
         }
 
-        private IEnumerator StartInsideTheZone()
+        private IEnumerator Press()
+        {
+            AbilityButton(true);
+            yield return Steps(3);
+            AbilityButton(false);
+            yield return Steps(3);
+        }
+
+        private IEnumerator StartInsideTheZone(int requiredPresses = 1)
         {
             Floor();
             CreatePersonalityPlayer(new Vector3(0f, 1.05f, 0f), perfectionist);
-            BuildZone(new Vector3(0f, 2.5f, 0f));
+            BuildZone(new Vector3(0f, 2.5f, 0f), requiredPresses);
             yield return Settle();
             yield return Steps(5);
         }
 
-        private void BuildZone(Vector3 position)
+        private void BuildZone(Vector3 position, int requiredPresses = 1)
         {
             style = ScriptableObject.CreateInstance<ControlHintStyle>();
             style.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -137,6 +175,7 @@ namespace ProjectSplit.Character.Tests
             SetField(zone, "label", labelObject.GetComponent<TextMesh>());
             SetField(zone, "style", style);
             SetField(zone, "actionName", Action);
+            SetField(zone, "requiredPresses", requiredPresses);
             zoneObject.SetActive(true);
         }
     }
